@@ -488,3 +488,108 @@ impl ApplicationHandler for App {
         self.with_game(event_loop, |game| game.memory_warning(event_loop));
     }
 }
+
+// Account-provider bridge used by RLMLauncher's native account picker. Credentials are passed
+// directly to Horizon's existing Starling/Ely.by implementation and are never returned to ObjC.
+fn account_input(value: *const std::ffi::c_char) -> Option<String> {
+    if value.is_null() {
+        return None;
+    }
+    // SAFETY: callers provide NUL-terminated strings for the duration of this call.
+    unsafe { std::ffi::CStr::from_ptr(value) }
+        .to_str()
+        .ok()
+        .map(str::to_owned)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_account_ely_sign_in(
+    username: *const std::ffi::c_char,
+    password: *const std::ffi::c_char,
+    otp: *const std::ffi::c_char,
+) -> bool {
+    let (Some(username), Some(password), Some(otp)) = (
+        account_input(username),
+        account_input(password),
+        account_input(otp),
+    ) else {
+        return false;
+    };
+    horizon_client::accounts::sign_in_ely(username, password, otp);
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_account_select(key: *const std::ffi::c_char) -> bool {
+    let Some(key) = account_input(key) else {
+        return false;
+    };
+    horizon_client::accounts::select(key);
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_account_remove(key: *const std::ffi::c_char) -> bool {
+    let Some(key) = account_input(key) else {
+        return false;
+    };
+    horizon_client::accounts::remove(key);
+    true
+}
+
+/// A metadata-only snapshot for the native account list. No passwords, access tokens or
+/// client tokens cross this boundary; those remain in Horizon's sealed SecretStore.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_account_state_json() -> *mut std::ffi::c_char {
+    use horizon_client::accounts::State;
+    let (state, message, active) = match horizon_client::accounts::state() {
+        State::Offline => ("offline", String::new(), None),
+        State::Resuming => ("resuming", "Checking saved account…".into(), None),
+        State::Starting => ("starting", "Signing in to Ely.by…".into(), None),
+        State::Progress(_) => ("progress", "Signing in to Ely.by…".into(), None),
+        State::Code { .. } => ("code", "Waiting for sign-in…".into(), None),
+        State::SignedIn(account) => ("signed_in", String::new(), Some(account)),
+        State::OfflineProfile(name) => ("offline_profile", name, None),
+        State::Failed(reason) => ("failed", horizon_client::lang::get(&reason), None),
+    };
+    let profiles = horizon_client::accounts::profiles();
+    let accounts: Vec<serde_json::Value> = profiles.accounts.iter().map(|account| {
+        serde_json::json!({
+            "key": account.key(),
+            "uuid": account.uuid,
+            "name": account.name,
+            "provider": match account.provider {
+                horizon_client::accounts::Provider::Microsoft => "microsoft",
+                horizon_client::accounts::Provider::Ely => "ely",
+            },
+            "skin": account.skin.as_ref().map(|(url, model)| serde_json::json!({"url": url, "model": model})),
+        })
+    }).collect();
+    let active = active.map(|account| serde_json::json!({
+        "key": account.key(), "uuid": account.uuid, "name": account.name,
+        "provider": match account.provider {
+            horizon_client::accounts::Provider::Microsoft => "microsoft",
+            horizon_client::accounts::Provider::Ely => "ely",
+        }
+    }));
+    let value = serde_json::json!({
+        "state": state,
+        "message": message,
+        "selected": profiles.selected,
+        "active": active,
+        "accounts": accounts,
+    });
+    let text = value.to_string();
+    match std::ffi::CString::new(text) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_account_string_free(value: *mut std::ffi::c_char) {
+    if !value.is_null() {
+        // SAFETY: the pointer was returned by `CString::into_raw` above, exactly once.
+        unsafe { drop(std::ffi::CString::from_raw(value)); }
+    }
+}
