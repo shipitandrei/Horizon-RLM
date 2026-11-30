@@ -210,9 +210,20 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
 /// with the player's own official files just fetched, as horizon-prepare made them file for file
 /// (horizon-ios-prepare, checked by CI on every build).
 fn assemble(resources: &Path) -> Result<(), String> {
-    let engine = engine_tables().ok_or("The app cannot find its own files.")?;
+    let engine = engine_tables().ok_or_else(|| {
+        "The app could not resolve its executable path, so its bundled game tables cannot be located.".to_owned()
+    })?;
     if !engine.is_file() {
-        return Err("The game tables are missing from the app: install it again.".into());
+        return Err(format!(
+            "The game tables are missing from the installed app (expected {}); the IPA was packaged without engine-data.zip. Rebuild and reinstall the app.",
+            engine.display()
+        ));
+    }
+    if horizon_ios_prepare::engine_id(&engine).is_none() {
+        return Err(format!(
+            "The bundled game-table archive at {} is damaged or incomplete; rebuild and reinstall the app.",
+            engine.display()
+        ));
     }
     horizon_ios_prepare::assemble(
         &engine,
