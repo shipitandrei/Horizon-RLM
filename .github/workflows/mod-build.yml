@@ -1,0 +1,154 @@
+name: mod-build
+run-name: mod-build ${{ inputs.key }}
+# The app with catalog mods compiled in, for a player who asked the game for it. An iPhone runs no
+# code its app did not ship with, so a mod is part of the app itself: the game asks the mod builds
+# service (packaging/mod-builds-worker), which starts this workflow at the release's own tag with
+# the mods and the build's key, then finds the .ipa by that key (the artifact `mod-build-<key>`,
+# kept 90 days, the most GitHub keeps one) and hands it to the player.
+#
+# Started at a release tag only: the workflow that builds a release with mods is the one that
+# release has. The request is checked before anything is fetched (tools/mod_build_key.py): a mod is
+# a catalog mod's `id@version`, and the key must be the request's own, so no request can take
+# another build's name. The build has no secret and may only read the repository.
+#
+# When this file or what it runs changes on a branch, it tests itself: the same build, at the
+# branch, with the first mod of packaging/ios/catalog-buildable.json, started in the Simulator too.
+on:
+  workflow_dispatch:
+    inputs:
+      mods:
+        description: "Catalog mods, id@version separated by commas (zoom@1.0.0,gamma@1.2.0)"
+        type: string
+        required: true
+      key:
+        description: The build's key, as the mod builds service computes it; empty to compute it here
+        type: string
+        default: ""
+      self_test:
+        description: The workflow's own test instead (at a branch; the mods above are not read)
+        type: boolean
+        default: false
+  # Branches only: a tag's push has no paths to go by, and would build for nobody.
+  push:
+    branches: ["**"]
+    paths:
+      - .github/workflows/mod-build.yml
+      - tools/mod_build_key.py
+      - tools/ios_native_sdk.py
+permissions:
+  contents: read
+concurrency:
+  # The same request asked twice is built once: the second waits and finds the first's file.
+  # By the request's key, not its list of mods: GitHub refuses to start a run whose group's name
+  # is over 400 characters, which a list of twenty mods and more is (a request without a key,
+  # made by hand, is its own group).
+  group: mod-build-${{ github.ref }}-${{ inputs.key || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      key: ${{ steps.request.outputs.key }}
+      mods: ${{ steps.request.outputs.mods }}
+      built_in: ${{ steps.request.outputs.built_in }}
+      done: ${{ steps.request.outputs.done }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the request
+        id: request
+        env:
+          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          # A push of this file, or a run asked to test itself.
+          EVENT: ${{ (github.event_name == 'push' || inputs.self_test) && 'push' || github.event_name }}
+          MODS: ${{ inputs.mods }}
+          KEY: ${{ inputs.key }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            # The workflow's own test: one mod this engine is known to build.
+            MODS=$(python3 -c 'import json; m = json.load(open("packaging/ios/catalog-buildable.json"))["mods"]; i = sorted(m)[0]; print(i + "@" + m[i])')
+            KEY=""
+            # A branch is no release: the key is a test's (v0.0.0 of this edition).
+            case "$TAG" in
+              *shared-worlds-mods*) TAG=v0.0.0-shared-worlds-mods ;;
+              *shared-worlds*) TAG=v0.0.0-shared-worlds ;;
+              *) TAG=v0.0.0 ;;
+            esac
+          else
+            [ "$REF_TYPE" = tag ] || { echo "::error::a mod build is made at a release's tag, not at $TAG"; exit 1; }
+          fi
+          if [ -n "$KEY" ]; then
+            python3 tools/mod_build_key.py "$TAG" "$MODS" "$KEY" > request.txt
+          else
+            python3 tools/mod_build_key.py "$TAG" "$MODS" > request.txt
+          fi
+          key=$(head -n 1 request.txt)
+          # The mods as the key has them: sorted, one version an id.
+          mods=$(tail -n +2 request.txt | sed 's/ /@/' | paste -sd, -)
+          # The catalog has each of them, as native mods a build can take (their files are fetched
+          # and read by the build itself; here only the catalog's list).
+          # Horizon's registry, else this port's copy of its index (packaging/ios/registry).
+          curl -fsSL --retry 3 https://horizon-rust.github.io/horizon-mods/index.json -o index.json \
+            || cp packaging/ios/registry/index.json index.json
+          python3 tools/ios_native_sdk.py list index.json > catalog.txt
+          while read -r id version; do
+            python3 - "$id" "$version" index.json <<'PY'
+          import json, sys
+          mod, version, index = sys.argv[1:]
+          projects = {p["id"]: p for p in json.load(open(index, encoding="utf-8"))["projects"] if p.get("kind") == "native-mod"}
+          if mod not in projects:
+              sys.exit(f"::error::{mod} is not a native mod of the catalog")
+          if version not in [v.get("version") for v in projects[mod].get("versions", [])]:
+              sys.exit(f"::error::the catalog has no {mod} {version}")
+          PY
+          done < <(tail -n +2 request.txt)
+          # The mods this edition is always built with (the Mods edition's), in the old format.
+          built_in=""
+          if [ -f native-mods/built-in.txt ]; then
+            built_in=$(grep -v '^#' native-mods/built-in.txt | tr -s ' \n' ' ' | sed 's/^ *//; s/ *$//')
+          fi
+          # Built already and still kept: nothing to do (the same request, asked again). The
+          # workflow's own test builds every time.
+          done=false
+          if [ "$EVENT" != push ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mod-build-$key&per_page=10" \
+               --jq '[.artifacts[] | select(.expired | not)] | length' | grep -qv '^0$'; then
+            done=true
+            echo "::notice::mod-build-$key is built already"
+          fi
+          {
+            echo "key=$key"
+            echo "mods=$mods"
+            echo "built_in=$built_in"
+            echo "done=$done"
+          } >> "$GITHUB_OUTPUT"
+          echo "::notice::build $key of $TAG with $mods${built_in:+ (and $built_in)}"
+
+  build:
+    name: Build the app
+    needs: check
+    if: ${{ needs.check.outputs.done != 'true' }}
+    uses: ./.github/workflows/ios.yml
+    permissions:
+      contents: read
+      # The stage of the built-in mods looks for the kept horizon-mixins among the artifacts.
+      actions: read
+    with:
+      deliver: true
+      mods: ${{ needs.check.outputs.built_in }}
+      catalog_mods: ${{ needs.check.outputs.mods }}
+      artifact: mod-build-${{ needs.check.outputs.key }}
+      # The longest GitHub keeps a build's file: the same mods asked for again within that time
+      # are this build, at once.
+      retention: 90
+      # A player's build is not started in the Simulator (they wait on it); the workflow's test is.
+      simulator: ${{ github.event_name == 'push' || inputs.self_test == true }}
