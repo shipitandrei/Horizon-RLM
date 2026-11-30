@@ -529,6 +529,15 @@ pub extern "C" fn horizon_account_select(key: *const std::ffi::c_char) -> bool {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn horizon_account_add_offline(name: *const std::ffi::c_char) -> bool {
+    let Some(name) = account_input(name) else {
+        return false;
+    };
+    horizon_client::accounts::add_offline(name);
+    true
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn horizon_account_remove(key: *const std::ffi::c_char) -> bool {
     let Some(key) = account_input(key) else {
         return false;
