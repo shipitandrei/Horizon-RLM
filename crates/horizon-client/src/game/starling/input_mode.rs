@@ -61,6 +61,11 @@ impl Game<'_> {
 
     /// The touch controls, the chat's bar and the on-screen keyboard show.
     pub(super) fn touch_shown(&self) -> bool {
+        // RLMLauncher owns iOS touch controls and maps them into Horizon input. Never draw
+        // Horizon's Bedrock-style touch layer over that native Amethyst overlay.
+        #[cfg(target_os = "ios")]
+        return false;
+        #[cfg(not(target_os = "ios"))]
         self.input_mode == InputMode::Touch
     }
 

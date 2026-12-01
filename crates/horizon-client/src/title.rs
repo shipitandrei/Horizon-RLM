@@ -2477,6 +2477,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                 );
                 Action::None
             }
+            #[cfg(not(target_os = "ios"))]
             (Mode::Main, Some(80)) => {
                 self.mode = Mode::Account(account::Screen::default());
                 Action::None
