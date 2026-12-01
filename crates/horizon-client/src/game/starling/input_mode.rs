@@ -64,9 +64,13 @@ impl Game<'_> {
         // RLMLauncher owns iOS touch controls and maps them into Horizon input. Never draw
         // Horizon's Bedrock-style touch layer over that native Amethyst overlay.
         #[cfg(target_os = "ios")]
-        return false;
+        {
+            false
+        }
         #[cfg(not(target_os = "ios"))]
-        self.input_mode == InputMode::Touch
+        {
+            self.input_mode == InputMode::Touch
+        }
     }
 
     /// iOS: a hardware keyboard's keys (the on-screen keyboard not asked for) and a mouse's or a
