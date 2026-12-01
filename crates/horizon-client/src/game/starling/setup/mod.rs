@@ -19,6 +19,12 @@ use horizon_client::{
 };
 use std::cell::Cell;
 use std::time::Instant;
+
+#[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+unsafe extern "C" {
+    fn RLMLauncher_showGameDownloadProgress(done: u64, total: u64, fetched: u64, files: u64, files_total: u64, speed_mb_s: f64, seconds_remaining: f64);
+    fn RLMLauncher_hideGameDownloadProgress();
+}
 use winit::event::{Touch, TouchPhase};
 
 /// What the screen offers now.
@@ -732,6 +738,22 @@ impl Loading {
             }
         };
         let step = step(&self.setup, failure);
+        #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+        if let Step::Download(progress) = &step {
+            let elapsed = progress.transfer_started.map_or(0.0, |start| start.elapsed().as_secs_f64());
+            let speed = if elapsed > 0.0 { progress.downloaded_bytes as f64 / elapsed / 1_000_000.0 } else { 0.0 };
+            let remaining = progress.bytes_total.saturating_sub(progress.bytes);
+            let eta = if speed > 0.01 { remaining as f64 / (speed * 1_000_000.0) } else { -1.0 };
+            unsafe { RLMLauncher_showGameDownloadProgress(progress.bytes, progress.bytes_total, progress.downloaded_bytes, progress.files as u64, progress.files_total as u64, speed, eta); }
+            let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
+            ui.fill(0.0, 0.0, ui.w, ui.h, color::bg());
+            ui.finish();
+            self.setup.buttons.set([None; 5]);
+            self.setup.pond.set(None);
+            return;
+        }
+        #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+        unsafe { RLMLauncher_hideGameDownloadProgress(); }
         let (title, body, note) = texts(&step);
         let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
         let (w, h) = (ui.w, ui.h);
