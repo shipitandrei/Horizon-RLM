@@ -409,6 +409,7 @@ impl Game<'_> {
         tc.goy_rendered_by_ui = true;
         tc.break_progress = breaking;
         tc.in_menu = in_menu;
+        tc.hud_hidden = self.ui.hide_gui;
         tc.in_inventory = matches!(self.screen, Screen::Inventory | Screen::Creative);
         // Shift latched over an inventory ends with it: the next one opens without it.
         if !tc.in_inventory {
@@ -516,12 +517,15 @@ impl Game<'_> {
             && !self.settings.keypad.enabled
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu
+            && !self.ui.hide_gui
         {
             return;
         }
         let hide_gui = self.ui.hide_gui
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu;
+        // Keep the restoration control's hit target alive as well as its rendering.
+        self.mobile.controls.hud_hidden = self.ui.hide_gui;
         let tc = &self.mobile.controls;
         // Starling: while editing, only Horizon Android's editor draws. `TouchControls::draw`
         // would add Horizon's own editor (Done, Grid, Add buttons...) under its canvas, seen
@@ -530,11 +534,13 @@ impl Game<'_> {
             // Not before `mobile_frame` has set the controls' menu state for this screen, and
             // not off a world: the handoff from the loading screen to the title has no screen
             // and no player for a few frames, and drew the in-world controls over it.
-            if controls_drawn(
-                self.pad_in_menu(),
-                tc.in_menu,
-                self.screen == Screen::Playing && self.player.is_some(),
-            ) {
+            if hide_gui
+                || controls_drawn(
+                    self.pad_in_menu(),
+                    tc.in_menu,
+                    self.screen == Screen::Playing && self.player.is_some(),
+                )
+            {
                 if hide_gui {
                     tc.draw_hide_gui_button(b, &self.gui.atlas);
                 } else {

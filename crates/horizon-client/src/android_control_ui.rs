@@ -1842,7 +1842,7 @@ pub fn draw_goy_hud(
     } else {
         tc.hud_opacity_scale
     });
-    if tc.editor.is_some() || tc.hud_opacity_scale <= 0.001 {
+    if tc.editor.is_some() || (!hide_gui_only && tc.hud_opacity_scale <= 0.001) {
         return;
     }
     let is_goy_system = tc.settings.control_style == ControlStyle::GoyControl;
@@ -1852,13 +1852,17 @@ pub fn draw_goy_hud(
         let is_hide_gui = [button.key.as_str(), button.second_key.as_str(), button.third_key.as_str()]
             .contains(&"action:key.toggleGui");
         (!hide_gui_only || is_hide_gui)
-            && tc.custom_visible_for_state(i, in_menu)
+            && (hide_gui_only && is_hide_gui || tc.custom_visible_for_state(i, in_menu))
             && (is_goy_system || tc.custom_placement(i).use_goy_style)
     });
     if !has_goy_move && !has_goy_custom {
         return;
     }
-    let hud_scale = tc.hud_opacity_scale.clamp(0.0, 1.0);
+    let hud_scale = if hide_gui_only {
+        1.0
+    } else {
+        tc.hud_opacity_scale.clamp(0.0, 1.0)
+    };
     let mut ui = Ui::mobile(a, b, (0.0, 0.0));
     let (w, h) = (ui.w, ui.h);
     let text_c = color::hex(0xF4EFFA, 255);
@@ -1904,7 +1908,9 @@ pub fn draw_goy_hud(
     for (i, custom) in tc.settings.custom_buttons.iter().enumerate() {
         let is_hide_gui = [custom.key.as_str(), custom.second_key.as_str(), custom.third_key.as_str()]
             .contains(&"action:key.toggleGui");
-        if (hide_gui_only && !is_hide_gui) || !tc.custom_visible_for_state(i, in_menu) {
+        if (hide_gui_only && !is_hide_gui)
+            || (!hide_gui_only && !tc.custom_visible_for_state(i, in_menu))
+        {
             continue;
         }
         let p = tc.custom_placement(i);
@@ -1913,7 +1919,11 @@ pub fn draw_goy_hud(
         }
         let [nx, ny, nw, nh] = p.rect(tc.aspect());
         let [rx, ry, rw, rh] = [nx * w, ny * h, nw * w, nh * h];
-        let alpha = (p.opacity.clamp(0.0, 1.0) * hud_scale).clamp(0.0, 1.0);
+        let alpha = if hide_gui_only && is_hide_gui {
+            p.opacity.clamp(0.0, 1.0).max(0.8)
+        } else {
+            (p.opacity.clamp(0.0, 1.0) * hud_scale).clamp(0.0, 1.0)
+        };
         if alpha <= 0.001 {
             continue;
         }

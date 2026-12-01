@@ -201,6 +201,8 @@ pub struct TouchControls {
     pub inventory_mode: bool,
     /// True when a menu (Main Title Menu, Inventory, Pause, Options) is open so `visible_in_menu` controls apply.
     pub in_menu: bool,
+    /// HUD is hidden; keep the configured Hide HUD button available as a recovery control.
+    pub hud_hidden: bool,
     /// True when an inventory or container screen (`Screen::Inventory | Screen::Creative`) is open.
     pub in_inventory: bool,
     /// True when `touch_ui::draw_goy_hud` renders GoyControl with `Ui::mobile` so `TouchControls::draw` skips duplicate boxy drawing.
@@ -259,6 +261,7 @@ impl Default for TouchControls {
             inventory_mode: false,
             inventory_shift: false,
             in_menu: false,
+            hud_hidden: false,
             in_inventory: false,
             goy_rendered_by_ui: false,
             editor: None,

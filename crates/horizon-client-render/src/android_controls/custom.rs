@@ -281,6 +281,12 @@ impl TouchControls {
         if index >= self.settings.custom_buttons.len() {
             return false;
         }
+        let button = &self.settings.custom_buttons[index];
+        let is_hide_gui = [button.key.as_str(), button.second_key.as_str(), button.third_key.as_str()]
+            .contains(&"action:key.toggleGui");
+        if self.hud_hidden && is_hide_gui {
+            return true;
+        }
         let p = self.custom_placement(index);
         if p.opacity <= 0.0 {
             return false;
@@ -507,7 +513,9 @@ impl TouchControls {
     }
 
     pub(super) fn draw_custom(&self, b: &mut HudBatch, a: &HudAtlas, hide_gui_only: bool) {
-        let hud_scale = if self.editor.is_some() {
+        // The restoration control must remain drawable even when the normal touch HUD
+        // has faded completely; otherwise Hide HUD can become a one-way toggle.
+        let hud_scale = if hide_gui_only || self.editor.is_some() {
             1.0
         } else {
             self.hud_opacity_scale.clamp(0.0, 1.0)
@@ -521,7 +529,10 @@ impl TouchControls {
             if hide_gui_only && !is_hide_gui {
                 continue;
             }
-            if self.editor.is_none() && !self.custom_visible_for_state(i, self.in_menu) {
+            if self.editor.is_none()
+                && !(hide_gui_only && is_hide_gui)
+                && !self.custom_visible_for_state(i, self.in_menu)
+            {
                 continue;
             }
             let p = self.custom_placement(i);
@@ -540,7 +551,11 @@ impl TouchControls {
             } else {
                 p.opacity
             };
-            let opacity = (base_opacity * hud_scale).clamp(0.0, 1.0);
+            let opacity = if hide_gui_only && is_hide_gui {
+                base_opacity.max(0.8)
+            } else {
+                (base_opacity * hud_scale).clamp(0.0, 1.0)
+            };
             if opacity <= 0.001 {
                 continue;
             }
@@ -563,6 +578,23 @@ impl TouchControls {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn hide_gui_button_remains_visible_and_hit_testable_when_hud_is_hidden() {
+        let mut t = TouchControls::default();
+        let mut button = CustomButton::new("action:key.toggleGui".into(), 0);
+        for placement in &mut button.layouts {
+            placement.opacity = 0.0;
+            placement.visible_in_game = false;
+        }
+        t.settings.custom_buttons.push(button);
+        t.hud_hidden = true;
+        t.viewport(1000, 1000);
+
+        assert!(t.custom_visible_for_state(0, false));
+        let center = t.custom_placement(0).center;
+        assert_eq!(t.custom_at(center), Some(0));
+    }
+
     #[test]
     fn inventory_modifier_and_mouse_hold_independently_and_cancel_cleanly() {
         let mut t = TouchControls::default();
