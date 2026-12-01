@@ -4832,7 +4832,9 @@ impl OptionsUi {
                 rows
             }
             Page::Controls => {
-                let android = crate::PHONE;
+                // Amethyst owns iOS touch controls; do not expose Horizon PE's mobile-control
+                // settings or its separate Touch Controls page in the hosted iOS client.
+                let android = crate::PHONE && !cfg!(target_os = "ios");
                 let mut rows = Vec::new();
                 if android {
                     rows.push(Row::Big(Opt::AndroidInputSelection));
@@ -4910,6 +4912,7 @@ impl OptionsUi {
                 ));
                 self.filter_option_rows(rows)
             }
+            Page::Touch if cfg!(target_os = "ios") => Vec::new(),
             Page::Touch => {
                 let mut rows = vec![Row::Header("Movement & Look Sensitivity")];
                 rows.push(Row::Big(Opt::TouchMode));

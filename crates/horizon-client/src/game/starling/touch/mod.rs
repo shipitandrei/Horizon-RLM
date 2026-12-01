@@ -917,6 +917,24 @@ impl Game<'_> {
             .touch
             .controls
             .event(&layout, t.id, t.phase, p, Instant::now());
+        // On iOS Amethyst owns the visible controls and their input mappings. Keep only the
+        // engine-level world gestures that are not buttons: look, tap/hold interaction and
+        // hotbar selection. Never let the hidden Horizon touch layout move the player or fire
+        // its own buttons underneath Amethyst's overlay.
+        #[cfg(target_os = "ios")]
+        let actions = actions
+            .into_iter()
+            .filter(|action| {
+                matches!(
+                    action,
+                    Action::Look(..)
+                        | Action::Tap(..)
+                        | Action::HoldStart(..)
+                        | Action::HoldStop
+                        | Action::Slot(..)
+                )
+            })
+            .collect();
         self.touch_apply(actions);
         true
     }
