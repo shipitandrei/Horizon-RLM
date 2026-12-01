@@ -252,7 +252,14 @@ impl Game<'_> {
             .map(|release| release.version.clone())
     }
 
+    /// The hosted iOS build does not show Horizon PE release nags.
+    #[cfg(target_os = "ios")]
+    pub(super) fn poll_update_offer(&mut self) {
+        self.update_offer.started = true;
+    }
+
     /// Once at start (the check, in the background), then the download while it runs.
+    #[cfg(target_os = "android")]
     pub(super) fn poll_update_offer(&mut self) {
         let offer = &mut self.update_offer;
         if !offer.started {
