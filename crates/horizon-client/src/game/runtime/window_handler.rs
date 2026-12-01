@@ -2,6 +2,52 @@
 //! and the idle step (`about_to_wait`).
 use super::*;
 
+// Amethyst persists GLFW keycodes in its touch-control layouts. Translate those stable values to
+// Winit physical keys so Horizon processes them through its ordinary keybinding pipeline.
+#[cfg(target_os = "ios")]
+fn amethyst_glfw_key(code: i32) -> Option<winit::keyboard::KeyCode> {
+    use winit::keyboard::KeyCode as K;
+    Some(match code {
+        32 => K::Space, 39 => K::Quote, 44 => K::Comma, 45 => K::Minus,
+        46 => K::Period, 47 => K::Slash,
+        48 => K::Digit0, 49 => K::Digit1, 50 => K::Digit2, 51 => K::Digit3,
+        52 => K::Digit4, 53 => K::Digit5, 54 => K::Digit6, 55 => K::Digit7,
+        56 => K::Digit8, 57 => K::Digit9, 59 => K::Semicolon, 61 => K::Equal,
+        65 => K::KeyA, 66 => K::KeyB, 67 => K::KeyC, 68 => K::KeyD,
+        69 => K::KeyE, 70 => K::KeyF, 71 => K::KeyG, 72 => K::KeyH,
+        73 => K::KeyI, 74 => K::KeyJ, 75 => K::KeyK, 76 => K::KeyL,
+        77 => K::KeyM, 78 => K::KeyN, 79 => K::KeyO, 80 => K::KeyP,
+        81 => K::KeyQ, 82 => K::KeyR, 83 => K::KeyS, 84 => K::KeyT,
+        85 => K::KeyU, 86 => K::KeyV, 87 => K::KeyW, 88 => K::KeyX,
+        89 => K::KeyY, 90 => K::KeyZ, 91 => K::BracketLeft,
+        92 => K::Backslash, 93 => K::BracketRight, 96 => K::Backquote,
+        161 => K::IntlBackslash, 162 => K::IntlRo,
+        256 => K::Escape, 257 => K::Enter, 258 => K::Tab, 259 => K::Backspace,
+        260 => K::Insert, 261 => K::Delete, 262 => K::ArrowRight,
+        263 => K::ArrowLeft, 264 => K::ArrowDown, 265 => K::ArrowUp,
+        266 => K::PageUp, 267 => K::PageDown, 268 => K::Home, 269 => K::End,
+        280 => K::CapsLock, 281 => K::ScrollLock, 282 => K::NumLock,
+        283 => K::PrintScreen, 284 => K::Pause,
+        290 => K::F1, 291 => K::F2, 292 => K::F3, 293 => K::F4,
+        294 => K::F5, 295 => K::F6, 296 => K::F7, 297 => K::F8,
+        298 => K::F9, 299 => K::F10, 300 => K::F11, 301 => K::F12,
+        302 => K::F13, 303 => K::F14, 304 => K::F15, 305 => K::F16,
+        306 => K::F17, 307 => K::F18, 308 => K::F19, 309 => K::F20,
+        310 => K::F21, 311 => K::F22, 312 => K::F23, 313 => K::F24,
+        314 => K::F25,
+        320 => K::Numpad0, 321 => K::Numpad1, 322 => K::Numpad2,
+        323 => K::Numpad3, 324 => K::Numpad4, 325 => K::Numpad5,
+        326 => K::Numpad6, 327 => K::Numpad7, 328 => K::Numpad8,
+        329 => K::Numpad9, 330 => K::NumpadDecimal, 331 => K::NumpadDivide,
+        332 => K::NumpadMultiply, 333 => K::NumpadSubtract,
+        334 => K::NumpadAdd, 335 => K::NumpadEnter, 336 => K::NumpadEqual,
+        340 => K::ShiftLeft, 341 => K::ControlLeft, 342 => K::AltLeft,
+        343 => K::SuperLeft, 344 => K::ShiftRight, 345 => K::ControlRight,
+        346 => K::AltRight, 347 => K::SuperRight, 348 => K::ContextMenu,
+        _ => return None,
+    })
+}
+
 impl Game<'_> {
     /// A run that a person's stray key, click or mouse move would spoil: a screenshot sequence, a
     /// `HORIZON_TICK_SCRIPT` scenario or a `record-replay`. While one runs, the keyboard, mouse
@@ -225,6 +271,82 @@ impl Game<'_> {
     pub(super) fn idle(&mut self, event_loop: &dyn EventLoopCtl) {
         // Apply Amethyst controls on the game-owning thread, directly to Horizon's pad state.
         for input in take_amethyst_inputs() {
+            #[cfg(target_os = "ios")]
+            {
+                let window_id = self.window.as_ref().map(|window| window.id());
+                match input {
+                    crate::game::AmethystInput::Key(code, down) => {
+                        if let (Some(window_id), Some(key)) = (window_id, amethyst_glfw_key(code)) {
+                            let event = winit::event::WindowEvent::KeyboardInput {
+                                device_id: winit::event::DeviceId::dummy(),
+                                event: winit::event::KeyEvent::amethyst_key_event(
+                                    winit::keyboard::PhysicalKey::Code(key),
+                                    if down {
+                                        winit::event::ElementState::Pressed
+                                    } else {
+                                        winit::event::ElementState::Released
+                                    },
+                                ),
+                                is_synthetic: false,
+                            };
+                            self.handle_window_event(
+                                event_loop,
+                                window_id,
+                                event,
+                                input_trace::InputOrigin::User,
+                            );
+
+                            // Winit normally sends modifier-state changes alongside hardware
+                            // keyboard events. Amethyst's HUD sends key edges directly, so keep
+                            // Horizon's modifier state in sync with the physical-key set.
+                            let mut modifiers = self.modifiers;
+                            modifiers.set(
+                                winit::keyboard::ModifiersState::SHIFT,
+                                self.physical_keys.contains(&winit::keyboard::KeyCode::ShiftLeft)
+                                    || self.physical_keys.contains(&winit::keyboard::KeyCode::ShiftRight),
+                            );
+                            modifiers.set(
+                                winit::keyboard::ModifiersState::CONTROL,
+                                self.physical_keys.contains(&winit::keyboard::KeyCode::ControlLeft)
+                                    || self.physical_keys.contains(&winit::keyboard::KeyCode::ControlRight),
+                            );
+                            modifiers.set(
+                                winit::keyboard::ModifiersState::ALT,
+                                self.physical_keys.contains(&winit::keyboard::KeyCode::AltLeft)
+                                    || self.physical_keys.contains(&winit::keyboard::KeyCode::AltRight),
+                            );
+                            modifiers.set(
+                                winit::keyboard::ModifiersState::SUPER,
+                                self.physical_keys.contains(&winit::keyboard::KeyCode::SuperLeft)
+                                    || self.physical_keys.contains(&winit::keyboard::KeyCode::SuperRight),
+                            );
+                            self.handle_window_event(
+                                event_loop,
+                                window_id,
+                                winit::event::WindowEvent::ModifiersChanged(modifiers.into()),
+                                input_trace::InputOrigin::User,
+                            );
+                        }
+                        continue;
+                    }
+                    crate::game::AmethystInput::Text(codepoint) => {
+                        if let (Some(window_id), Some(character)) =
+                            (window_id, char::from_u32(codepoint))
+                        {
+                            self.handle_window_event(
+                                event_loop,
+                                window_id,
+                                winit::event::WindowEvent::Ime(
+                                    winit::event::Ime::Commit(character.to_string()),
+                                ),
+                                input_trace::InputOrigin::User,
+                            );
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
             self.pad.amethyst_input(input);
         }
         // A splitscreen player's game has nothing to save: P1's shuts the process down.
@@ -606,5 +728,26 @@ mod tests {
             assert_eq!(held_focus(InputOrigin::User, false, &event), None);
             assert!(!locks_out(InputOrigin::User, true, &event));
         }
+    }
+}
+
+
+#[cfg(all(test, target_os = "ios"))]
+mod amethyst_key_tests {
+    use super::amethyst_glfw_key;
+    use winit::keyboard::KeyCode;
+
+    #[test]
+    fn amethyst_glfw_key_maps_common_gameplay_keys() {
+        assert_eq!(amethyst_glfw_key(32), Some(KeyCode::Space));
+        assert_eq!(amethyst_glfw_key(65), Some(KeyCode::KeyA));
+        assert_eq!(amethyst_glfw_key(87), Some(KeyCode::KeyW));
+        assert_eq!(amethyst_glfw_key(256), Some(KeyCode::Escape));
+        assert_eq!(amethyst_glfw_key(340), Some(KeyCode::ShiftLeft));
+        assert_eq!(amethyst_glfw_key(341), Some(KeyCode::ControlLeft));
+        assert_eq!(amethyst_glfw_key(294), Some(KeyCode::F5));
+        assert_eq!(amethyst_glfw_key(49), Some(KeyCode::Digit1));
+        assert_eq!(amethyst_glfw_key(0), None);
+        assert_eq!(amethyst_glfw_key(-1), None);
     }
 }

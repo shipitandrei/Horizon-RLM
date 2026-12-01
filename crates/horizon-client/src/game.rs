@@ -71,7 +71,7 @@ fn pack_files(world_tables: &Option<WorldTables>) -> horizon_world::loot::PackOv
 }
 include!(concat!(env!("OUT_DIR"), "/game_modules.rs"));
 
-// Typed input from Amethyst. These are game controls, not synthesized key events.
+// Native input from Amethyst: touch controls and configurable GLFW-key events from its HUD.
 #[derive(Clone, Copy, Debug)]
 pub enum AmethystInput {
     Stick(f32, f32),
@@ -88,6 +88,12 @@ pub enum AmethystInput {
     Chat,
     Players(bool),
     Pick,
+    /// A GLFW-compatible physical keycode from an Amethyst HUD/controller mapping.
+    #[cfg(target_os = "ios")]
+    Key(i32, bool),
+    /// Committed text from Amethyst's iOS keyboard/text field.
+    #[cfg(target_os = "ios")]
+    Text(u32),
 }
 static AMETHYST_INPUTS: OnceLock<Mutex<Vec<AmethystInput>>> = OnceLock::new();
 

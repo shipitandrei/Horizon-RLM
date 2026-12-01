@@ -56,7 +56,7 @@ default = ["audio"]
 # Sound: cpal over CoreAudio.
 audio = ["horizon-client/audio"]
 # Embed Horizon inside the Amethyst iOS application instead of owning a separate app.
-amethyst-host = []
+amethyst-host = ["winit/amethyst-host"]
 
 [lints]
 workspace = true

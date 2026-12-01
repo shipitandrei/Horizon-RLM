@@ -655,6 +655,25 @@ pub struct KeyEvent {
     pub(crate) platform_specific: platform_impl::KeyEventExtra,
 }
 
+impl KeyEvent {
+    /// Constructs a keyboard event injected by Amethyst's custom HUD controls on iOS.
+    #[cfg(target_os = "ios")]
+    pub fn amethyst_key_event(
+        physical_key: keyboard::PhysicalKey,
+        state: ElementState,
+    ) -> Self {
+        Self {
+            physical_key,
+            logical_key: keyboard::Key::Unidentified(keyboard::NativeKey::Unidentified),
+            text: None,
+            location: keyboard::KeyLocation::Standard,
+            state,
+            repeat: false,
+            platform_specific: platform_impl::KeyEventExtra {},
+        }
+    }
+}
+
 /// Describes keyboard modifiers event.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Modifiers {

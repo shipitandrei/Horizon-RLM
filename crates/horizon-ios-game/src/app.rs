@@ -12,18 +12,56 @@ unsafe extern "C" {
     fn amethyst_return_to_launcher();
     #[link_name = "RLMLauncher_showRestartNotice"]
     fn amethyst_show_restart_notice();
-    #[link_name = "RLMLauncher_attachControls"]
-    fn amethyst_attach_controls();
+    #[link_name = "RLMLauncher_showHorizonLaunchError"]
+    fn amethyst_show_launch_error(message: *const std::ffi::c_char);
+    #[link_name = "RLMLauncher_requestAssetImport"]
+    fn amethyst_request_asset_import();
 }
 
 static GAME_LAUNCH_PROXY: OnceLock<EventLoopProxy<()>> = OnceLock::new();
 
 /// Called by Amethyst when the player taps Play. It only queues work; all game and UIKit
 /// operations still happen on winit's main-thread event loop.
+#[cfg(feature = "amethyst-host")]
+fn looks_like_zip(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(metadata) = std::fs::metadata(path) else { return false };
+    if metadata.len() < 22 { return false; }
+    let Ok(mut file) = std::fs::File::open(path) else { return false };
+    let mut signature = [0u8; 4];
+    if file.read_exact(&mut signature).is_err() { return false; }
+    signature == [b'P', b'K', 3, 4]
+        || signature == [b'P', b'K', 5, 6]
+        || signature == [b'P', b'K', 7, 8]
+}
+
+#[cfg(feature = "amethyst-host")]
+fn report_launch_error(message: &str) {
+    use std::ffi::CString;
+    log::error!("Horizon launch: {message}");
+    if let Ok(message) = CString::new(message) {
+        // The bridge presents the error on the main queue; keep the CString alive for this call.
+        unsafe { amethyst_show_launch_error(message.as_ptr()); }
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_launch_game() {
-    if let Some(proxy) = GAME_LAUNCH_PROXY.get() {
-        let _ = proxy.send_event(());
+    match GAME_LAUNCH_PROXY.get() {
+        Some(proxy) => {
+            if proxy.send_event(()).is_err() {
+                #[cfg(feature = "amethyst-host")]
+                report_launch_error("The Horizon event loop has already stopped. Fully close and reopen RLMLauncher.");
+                #[cfg(not(feature = "amethyst-host"))]
+                eprintln!("Horizon launch: the event loop has already stopped");
+            }
+        }
+        None => {
+            #[cfg(feature = "amethyst-host")]
+            report_launch_error("The Horizon event loop was not initialized when Play was tapped.");
+            #[cfg(not(feature = "amethyst-host"))]
+            eprintln!("Horizon launch: the event loop proxy is not initialized");
+        }
     }
 }
 
@@ -57,6 +95,26 @@ pub extern "C" fn horizon_control_button(button: u32, down: bool) {
         _ => return,
     };
     wake_horizon_input(input);
+}
+
+/// Injects an Amethyst GLFW keycode into Horizon's normal Winit keyboard/keybinding path.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_control_key(keycode: i32, down: bool) {
+    if keycode <= 0 {
+        return;
+    }
+    wake_horizon_input(horizon_client::game::AmethystInput::Key(keycode, down));
+}
+
+/// Commits UTF-8 text from Amethyst's iOS keyboard into Horizon's text-input path.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_control_text(text: *const std::ffi::c_char) {
+    let Some(text) = account_input(text) else {
+        return;
+    };
+    for character in text.chars() {
+        wake_horizon_input(horizon_client::game::AmethystInput::Text(character as u32));
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -185,10 +243,22 @@ fn ram_limit_mb() -> String {
 }
 
 pub fn main() {
+    eprintln!("[BOOT] Horizon host entry reached");
     std::hint::black_box(&GAME_IDENTITY);
     let (home, private) = folders();
-    let _ = std::fs::create_dir_all(&home);
-    let _ = std::fs::create_dir_all(&private);
+    if let Err(error) = std::fs::create_dir_all(&home) {
+        eprintln!("[BOOT] Could not create game directory {}: {error}", home.display());
+        #[cfg(feature = "amethyst-host")]
+        report_launch_error(&format!("Could not create Horizon's game directory: {error}"));
+        return;
+    }
+    if let Err(error) = std::fs::create_dir_all(&private) {
+        eprintln!("[BOOT] Could not create private directory {}: {error}", private.display());
+        #[cfg(feature = "amethyst-host")]
+        report_launch_error(&format!("Could not create Horizon's private directory: {error}"));
+        return;
+    }
+    eprintln!("[BOOT] Directories ready; stderr log: {}/logs/stderr.log", home.display());
     capture_stderr(&home);
     let (args, env) = command_line(&private);
     let ram_limit = ram_limit_mb();
@@ -219,6 +289,7 @@ pub fn main() {
     if !horizon_gamecontroller::audio_session::play_beside_others() {
         eprintln!("Horizon: the audio session is not shared: other apps' sound will stop");
     }
+    eprintln!("[BOOT] Installing Horizon iOS platform services");
     horizon_client::ios::install();
     horizon_protocol::install_system_srv_lookup(crate::dns::query_srv);
     horizon_client::ios::set_args(args);
@@ -231,8 +302,11 @@ pub fn main() {
     }
     // The engine's seal, the mods' instrumentation and platform socket, before anything
     // registers: once a process.
+    eprintln!("[BOOT] Installing engine/mod platform hooks");
     if let Err(error) = install_platform() {
-        eprintln!("Horizon: {error}");
+        eprintln!("[BOOT] Platform hook installation failed: {error}");
+        #[cfg(feature = "amethyst-host")]
+        report_launch_error(&format!("Horizon platform initialization failed: {error}"));
         return;
     }
     // Play with Friends' joining side: without it no invite code joins, and the title's Friends
@@ -244,10 +318,13 @@ pub fn main() {
         Ok(event_loop) => event_loop,
         Err(e) => {
             eprintln!("Horizon: no event loop: {e}");
+            #[cfg(feature = "amethyst-host")]
+            report_launch_error(&format!("Horizon could not create its iOS event loop: {e}"));
             return;
         }
     };
     let _ = GAME_LAUNCH_PROXY.set(event_loop.create_proxy());
+    eprintln!("[BOOT] Winit event loop ready; waiting for Amethyst Play");
     let mut app = App {
         home,
         private,
@@ -257,6 +334,8 @@ pub fn main() {
     };
     if let Err(e) = event_loop.run_app(&mut app) {
         eprintln!("Horizon: the event loop failed: {e}");
+        #[cfg(feature = "amethyst-host")]
+        report_launch_error(&format!("Horizon event loop stopped unexpectedly: {e}"));
     }
 }
 
@@ -275,7 +354,44 @@ struct App {
 
 impl App {
     /// Starling's start, as the desktop binary's `main` makes it, up to the game it hands over.
-    fn start_game(&mut self, event_loop: &ActiveEventLoop) {
+    fn start_game(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        eprintln!("[BOOT] Play event received; checking required assets");
+        #[cfg(feature = "amethyst-host")]
+        {
+            let imported = self.private.join("assets");
+            let bundled = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|p| p.join("assets")));
+            let required = ["engine-data.zip", "lowbudget.zip", "StarlingVisuals.zip"];
+            let mut invalid = Vec::new();
+            for name in required {
+                let imported_path = imported.join(name);
+                let bundled_path = bundled.as_ref().map(|dir| dir.join(name));
+                let selected = if imported_path.is_file() {
+                    Some(imported_path)
+                } else {
+                    bundled_path.filter(|path| path.is_file())
+                };
+                match selected {
+                    Some(path) if looks_like_zip(&path) => {
+                        let source = if path.starts_with(&imported) { "imported" } else { "bundled" };
+                        eprintln!("[ASSETS] Verified ZIP signature: {name} ({source}, {} bytes)",
+                            std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0));
+                    }
+                    Some(path) => {
+                        eprintln!("[ASSETS] Invalid ZIP archive: {}", path.display());
+                        invalid.push(name);
+                    }
+                    None => invalid.push(name),
+                }
+            }
+            if !invalid.is_empty() {
+                eprintln!("[ASSETS] Missing or invalid archives: {}. Opening importer.", invalid.join(", "));
+                log::warn!("Horizon: required archives missing or invalid: {}", invalid.join(", "));
+                unsafe { amethyst_request_asset_import(); }
+                return false; // safe to retry: the engine hasn't been initialized
+            }
+            eprintln!("[ASSETS] Required archives pass preflight");
+        }
+        eprintln!("[ENGINE] Starting Horizon entry preparation");
         let (home, private) = (self.home.clone(), self.private.clone());
         let game = on_game_stack(|| {
             horizon_client::entry::set_after_log(move || {
@@ -293,27 +409,32 @@ impl App {
             // The code mods are the ones this app was built with (iOS runs no code it did not
             // ship with), loaded as the desktop's mod host loads the ones beside its program.
             let (entries, slots, native) = crate::built_mods::built();
+            eprintln!("[ENGINE] Preparing launch options and entering engine startup");
             horizon_client::entry::start(
                 native,
                 move |native, launch| horizon_mod_host::load_code(entries, &slots, native, launch),
                 horizon_mod_host::code_runtime(),
                 horizon_client::entry::prepare(),
             );
+            eprintln!("[ENGINE] Engine entry returned; checking iOS game handoff");
             horizon_client::ios::started_game()
         });
         let Some(mut game) = game else {
             let why = horizon_client::ios::take_failure()
                 .unwrap_or_else(|| "the game ended before it started".to_owned());
+            eprintln!("[ENGINE] Game handoff failed: {why}");
             log::error!("Horizon: {why}");
-            return;
+            #[cfg(feature = "amethyst-host")]
+            report_launch_error(&why);
+            return true; // one-shot engine initialization may already have sealed registries
         };
         on_game_stack(|| {
             game.new_events(event_loop, StartCause::Init);
             game.resumed(event_loop);
-            #[cfg(feature = "amethyst-host")]
-            unsafe { amethyst_attach_controls(); }
         });
         self.game = Some(game);
+        eprintln!("[ENGINE] Game handler installed in Winit event loop");
+        true
     }
 
     /// After each callback: a game that asked to end (Quit) or to start again ends here, saving
@@ -422,6 +543,7 @@ impl ApplicationHandler for App {
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: ()) {
         if self.game.is_none() {
+            eprintln!("[BOOT] Received launch event; game handler is currently absent");
             if self.started {
                 // The engine's registries are process-wide and are sealed on first start.
                 // A second session needs a fresh process until that lifecycle is refactored.
@@ -433,8 +555,9 @@ impl ApplicationHandler for App {
             if let Some(rate) = horizon_gamecontroller::request_high_frame_rate() {
                 log::info!("Horizon: asked iOS for {rate} frames a second");
             }
-            self.start_game(event_loop);
-            if self.game.is_none() {
+            let engine_attempted = self.start_game(event_loop);
+            if !engine_attempted {
+                // Missing assets are a pre-engine condition; after import Play can retry safely.
                 self.started = false;
             }
             self.after_callback(event_loop);

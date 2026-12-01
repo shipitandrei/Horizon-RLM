@@ -421,6 +421,10 @@ fn asset(name: &str) -> Option<Vec<u8>> {
     if name.contains("..") || name.starts_with('/') {
         return None;
     }
+    let imported = crate::logging::private_home().join("assets").join(name);
+    if let Ok(bytes) = std::fs::read(&imported) {
+        return Some(bytes);
+    }
     let exe = std::env::current_exe().ok()?;
     std::fs::read(exe.parent()?.join("assets").join(name)).ok()
 }

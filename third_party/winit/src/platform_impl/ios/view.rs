@@ -11,7 +11,7 @@ use objc2_ui_kit::{
     UIGestureRecognizerDelegate, UIGestureRecognizerState, UIHoverGestureRecognizer, UIKeyInput,
     UIPanGestureRecognizer, UIPinchGestureRecognizer, UIPress, UIPressesEvent, UIResponder,
     UIRotationGestureRecognizer, UITapGestureRecognizer, UITextInputTraits, UITouch, UITouchPhase,
-    UITouchType, UITraitEnvironment, UIUserInterfaceIdiom, UIView,
+    UITouchType, UITraitEnvironment, UIUserInterfaceIdiom, UIView, UIWindow,
 };
 
 use super::app_state::{self, EventWrapper};
@@ -39,6 +39,7 @@ pub struct WinitViewState {
     hidden_input: Retained<UIView>,
     held_keys: RefCell<HashMap<usize, KeyEvent>>,
     mouse: super::hardware_mouse::Mouse,
+    logical_window: Cell<*mut WinitUIWindow>,
 }
 
 declare_class!(
@@ -427,6 +428,7 @@ impl WinitView {
             hidden_input: unsafe { UIView::new(mtm) },
             held_keys: RefCell::new(HashMap::new()),
             mouse: super::hardware_mouse::Mouse::default(),
+            logical_window: Cell::new(std::ptr::null_mut()),
         });
         let this: Retained<Self> = unsafe { msg_send_id![super(this), initWithFrame: frame] };
 
@@ -447,11 +449,17 @@ impl WinitView {
         this
     }
 
+    pub(crate) fn actual_window(&self) -> Option<Retained<UIWindow>> {
+        (**self).window()
+    }
+
+    pub(crate) fn set_logical_window(&self, window: &Retained<WinitUIWindow>) {
+        self.ivars().logical_window.set(Retained::as_ptr(window) as *mut _);
+    }
+
     fn window(&self) -> Option<Retained<WinitUIWindow>> {
-        // SAFETY: `WinitView`s are always installed in a `WinitUIWindow`
-        (**self)
-            .window()
-            .map(|window| unsafe { Retained::cast(window) })
+        let ptr = self.ivars().logical_window.get();
+        if ptr.is_null() { None } else { unsafe { Retained::retain(ptr) } }
     }
 
     pub(crate) fn recognize_pinch_gesture(&self, should_recognize: bool) {

@@ -434,7 +434,9 @@ pub(crate) fn set_key_window(mtm: MainThreadMarker, window: &Retained<WinitUIWin
         },
     }
     drop(this);
-    window.makeKeyAndVisible();
+    if !cfg!(feature = "amethyst-host") {
+        window.makeKeyAndVisible();
+    }
 }
 
 pub(crate) fn queue_gl_or_metal_redraw(mtm: MainThreadMarker, window: Retained<WinitUIWindow>) {
@@ -472,6 +474,9 @@ pub fn did_finish_launching(mtm: MainThreadMarker) {
     drop(this);
 
     for window in windows {
+        if cfg!(feature = "amethyst-host") {
+            continue;
+        }
         // Do a little screen dance here to account for windows being created before
         // `UIApplicationMain` is called. This fixes visual issues such as being
         // offcenter and sized incorrectly. Additionally, to fix orientation issues, we
@@ -502,7 +507,9 @@ pub fn did_finish_launching(mtm: MainThreadMarker) {
     // the above window dance hack, could possibly trigger new windows to be created.
     // we can just set those windows up normally, as they were created after didFinishLaunching
     for window in windows {
-        window.makeKeyAndVisible();
+        if !cfg!(feature = "amethyst-host") {
+            window.makeKeyAndVisible();
+        }
     }
 }
 
@@ -770,8 +777,7 @@ fn handle_hidpi_proxy(handler: &mut EventLoopHandler, event: ScaleFactorChanged)
 }
 
 fn get_view_and_screen_frame(window: &WinitUIWindow) -> (Retained<UIView>, CGRect) {
-    let view_controller = window.rootViewController().unwrap();
-    let view = view_controller.view().unwrap();
+    let view = window.view_controller().view().unwrap();
     let bounds = window.bounds();
     let screen = window.screen();
     let screen_space = screen.coordinateSpace();

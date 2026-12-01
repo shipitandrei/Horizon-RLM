@@ -10,9 +10,15 @@ use objc2_foundation::{
 };
 use objc2_ui_kit::{
     UIApplication, UICoordinateSpace, UIResponder, UIScreen, UIScreenOverscanCompensation,
-    UIViewController, UIWindow,
+    UIWindow,
 };
 use tracing::{debug, warn};
+
+#[cfg(feature = "amethyst-host")]
+unsafe extern "C" {
+    fn RLMLauncher_isGameplayWindowFocused() -> bool;
+    fn RLMLauncher_embedWinitController(controller: *mut std::ffi::c_void);
+}
 
 use super::app_state::EventWrapper;
 use super::view::WinitView;
@@ -31,6 +37,10 @@ use crate::window::{
     WindowButtons, WindowId as RootWindowId, WindowLevel,
 };
 
+pub struct WindowState {
+    view_controller: Retained<WinitViewController>,
+}
+
 declare_class!(
     #[derive(Debug, PartialEq, Eq, Hash)]
     pub(crate) struct WinitUIWindow;
@@ -42,7 +52,9 @@ declare_class!(
         const NAME: &'static str = "WinitUIWindow";
     }
 
-    impl DeclaredClass for WinitUIWindow {}
+    impl DeclaredClass for WinitUIWindow {
+        type Ivars = WindowState;
+    }
 
     unsafe impl WinitUIWindow {
         #[method(becomeKeyWindow)]
@@ -73,20 +85,30 @@ declare_class!(
     }
 );
 
+fn amethyst_host_mode() -> bool {
+    cfg!(feature = "amethyst-host")
+}
+
 impl WinitUIWindow {
     pub(crate) fn new(
         mtm: MainThreadMarker,
         window_attributes: &WindowAttributes,
         frame: CGRect,
-        view_controller: &UIViewController,
+        view_controller: &Retained<WinitViewController>,
     ) -> Retained<Self> {
+        let allocated = mtm.alloc().set_ivars(WindowState {
+            view_controller: view_controller.clone(),
+        });
         let this: Retained<Self> = if let Some(scene) = super::scene::current() {
-            unsafe { msg_send_id![mtm.alloc(), initWithWindowScene: &*scene] }
+            unsafe { msg_send_id![super(allocated), initWithWindowScene: &*scene] }
         } else {
-            unsafe { msg_send_id![mtm.alloc(), initWithFrame: frame] }
+            unsafe { msg_send_id![super(allocated), initWithFrame: frame] }
         };
 
-        this.setRootViewController(Some(view_controller));
+        if !amethyst_host_mode() {
+            this.setRootViewController(Some(&**view_controller));
+        }
+        this.setFrame(frame);
 
         match window_attributes.fullscreen.clone().map(Into::into) {
             Some(Fullscreen::Exclusive(ref video_mode)) => {
@@ -103,6 +125,10 @@ impl WinitUIWindow {
         }
 
         this
+    }
+
+    pub(crate) fn view_controller(&self) -> &WinitViewController {
+        &self.ivars().view_controller
     }
 
     pub(crate) fn id(&self) -> WindowId {
@@ -131,7 +157,9 @@ impl Inner {
     }
 
     pub fn set_visible(&self, visible: bool) {
-        self.window.setHidden(!visible)
+        if !amethyst_host_mode() {
+            self.window.setHidden(!visible)
+        }
     }
 
     pub fn is_visible(&self) -> Option<bool> {
@@ -451,7 +479,8 @@ impl Inner {
     #[cfg(feature = "rwh_04")]
     pub fn raw_window_handle_rwh_04(&self) -> rwh_04::RawWindowHandle {
         let mut window_handle = rwh_04::UiKitHandle::empty();
-        window_handle.ui_window = Retained::as_ptr(&self.window) as _;
+        let actual_window = self.view.actual_window().unwrap_or_else(|| self.window.clone());
+        window_handle.ui_window = Retained::as_ptr(&actual_window) as _;
         window_handle.ui_view = Retained::as_ptr(&self.view) as _;
         window_handle.ui_view_controller = Retained::as_ptr(&self.view_controller) as _;
         rwh_04::RawWindowHandle::UiKit(window_handle)
@@ -460,7 +489,8 @@ impl Inner {
     #[cfg(feature = "rwh_05")]
     pub fn raw_window_handle_rwh_05(&self) -> rwh_05::RawWindowHandle {
         let mut window_handle = rwh_05::UiKitWindowHandle::empty();
-        window_handle.ui_window = Retained::as_ptr(&self.window) as _;
+        let actual_window = self.view.actual_window().unwrap_or_else(|| self.window.clone());
+        window_handle.ui_window = Retained::as_ptr(&actual_window) as _;
         window_handle.ui_view = Retained::as_ptr(&self.view) as _;
         window_handle.ui_view_controller = Retained::as_ptr(&self.view_controller) as _;
         rwh_05::RawWindowHandle::UiKit(window_handle)
@@ -490,7 +520,10 @@ impl Inner {
     pub fn set_content_protected(&self, _protected: bool) {}
 
     pub fn has_focus(&self) -> bool {
-        self.window.isKeyWindow()
+        #[cfg(feature = "amethyst-host")]
+        { unsafe { RLMLauncher_isGameplayWindowFocused() } }
+        #[cfg(not(feature = "amethyst-host"))]
+        { self.window.isKeyWindow() }
     }
 
     #[inline]
@@ -561,7 +594,14 @@ impl Window {
 
         let view_controller = WinitViewController::new(mtm, &window_attributes, &view);
         let window = WinitUIWindow::new(mtm, &window_attributes, frame, &view_controller);
+        view.set_logical_window(&window);
 
+        #[cfg(feature = "amethyst-host")]
+        unsafe {
+            RLMLauncher_embedWinitController(
+                Retained::as_ptr(&view_controller) as *mut std::ffi::c_void,
+            );
+        }
         app_state::set_key_window(mtm, &window);
 
         // Like the Windows and macOS backends, we send a `ScaleFactorChanged` and `Resized`

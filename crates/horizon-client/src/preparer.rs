@@ -250,14 +250,9 @@ fn assemble(resources: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The tables the iOS app carries (`assets/engine-data.zip`, beside its program).
+/// The player-imported game tables, kept in the app's private Application Support directory.
 fn engine_tables() -> Option<PathBuf> {
-    Some(
-        std::env::current_exe()
-            .ok()?
-            .parent()?
-            .join("assets/engine-data.zip"),
-    )
+    Some(crate::logging::private_home().join("assets/engine-data.zip"))
 }
 
 /// iOS: an app installed over an older one carries other tables than the ones `resources` was
