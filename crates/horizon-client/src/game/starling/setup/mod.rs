@@ -707,6 +707,15 @@ impl Loading {
             {
                 accounts::download_files()
             }
+            // Amethyst has already selected and activated the offline profile before the game
+            // surface opens. Fetch the same verified game assets as an online profile, without
+            // presenting Horizon's own sign-in/setup choices over the hosted launcher.
+            #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+            (Files::Missing, State::OfflineProfile(_))
+                if !self.setup.cancelled && self.setup.form.is_none() =>
+            {
+                accounts::download_files()
+            }
             _ => {}
         }
     }
