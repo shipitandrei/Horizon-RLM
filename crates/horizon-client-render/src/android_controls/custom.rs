@@ -500,7 +500,13 @@ impl TouchControls {
         self.custom_events
             .extend(all_tokens.into_iter().map(|k| (k, false)));
     }
-    pub(super) fn draw_custom(&self, b: &mut HudBatch, a: &HudAtlas) {
+    /// Draw only the custom Hide HUD control while the HUD is hidden, so it remains
+    /// available to restore the rest of the interface.
+    pub fn draw_hide_gui_button(&self, b: &mut HudBatch, a: &HudAtlas) {
+        self.draw_custom(b, a, true);
+    }
+
+    pub(super) fn draw_custom(&self, b: &mut HudBatch, a: &HudAtlas, hide_gui_only: bool) {
         let hud_scale = if self.editor.is_some() {
             1.0
         } else {
@@ -510,6 +516,11 @@ impl TouchControls {
             return;
         }
         for (i, button) in self.settings.custom_buttons.iter().enumerate() {
+            let is_hide_gui = [button.key.as_str(), button.second_key.as_str(), button.third_key.as_str()]
+                .contains(&"action:key.toggleGui");
+            if hide_gui_only && !is_hide_gui {
+                continue;
+            }
             if self.editor.is_none() && !self.custom_visible_for_state(i, self.in_menu) {
                 continue;
             }

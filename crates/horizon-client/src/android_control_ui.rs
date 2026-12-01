@@ -1833,6 +1833,7 @@ pub fn draw_goy_hud(
     a: &HudAtlas,
     in_menu: bool,
     virtual_mouse: bool,
+    hide_gui_only: bool,
 ) {
     use crate::android_control_theme::{Ui, color};
     use crate::android_controls::{Control, ControlStyle};
@@ -1845,11 +1846,15 @@ pub fn draw_goy_hud(
         return;
     }
     let is_goy_system = tc.settings.control_style == ControlStyle::GoyControl;
-    let has_goy_move = is_goy_system || tc.placement(Control::Move).use_goy_style;
-    let has_goy_custom = is_goy_system
-        || (0..tc.settings.custom_buttons.len()).any(|i| {
-            tc.custom_visible_for_state(i, in_menu) && tc.custom_placement(i).use_goy_style
-        });
+    let has_goy_move = !hide_gui_only && (is_goy_system || tc.placement(Control::Move).use_goy_style);
+    let has_goy_custom = (0..tc.settings.custom_buttons.len()).any(|i| {
+        let button = &tc.settings.custom_buttons[i];
+        let is_hide_gui = [button.key.as_str(), button.second_key.as_str(), button.third_key.as_str()]
+            .contains(&"action:key.toggleGui");
+        (!hide_gui_only || is_hide_gui)
+            && tc.custom_visible_for_state(i, in_menu)
+            && (is_goy_system || tc.custom_placement(i).use_goy_style)
+    });
     if !has_goy_move && !has_goy_custom {
         return;
     }
@@ -1897,7 +1902,9 @@ pub fn draw_goy_hud(
 
     // 2. Custom GoyControl Static Buttons (MCPE custom buttons are drawn by `TouchControls::draw_custom` via `text_button`)
     for (i, custom) in tc.settings.custom_buttons.iter().enumerate() {
-        if !tc.custom_visible_for_state(i, in_menu) {
+        let is_hide_gui = [custom.key.as_str(), custom.second_key.as_str(), custom.third_key.as_str()]
+            .contains(&"action:key.toggleGui");
+        if (hide_gui_only && !is_hide_gui) || !tc.custom_visible_for_state(i, in_menu) {
             continue;
         }
         let p = tc.custom_placement(i);

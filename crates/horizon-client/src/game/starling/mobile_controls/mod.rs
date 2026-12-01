@@ -519,12 +519,9 @@ impl Game<'_> {
         {
             return;
         }
-        if self.ui.hide_gui
+        let hide_gui = self.ui.hide_gui
             && self.mobile.controls.editor.is_none()
-            && !self.mobile.ui.floating_menu
-        {
-            return;
-        }
+            && !self.mobile.ui.floating_menu;
         let tc = &self.mobile.controls;
         // Starling: while editing, only Horizon Android's editor draws. `TouchControls::draw`
         // would add Horizon's own editor (Done, Grid, Add buttons...) under its canvas, seen
@@ -538,7 +535,11 @@ impl Game<'_> {
                 tc.in_menu,
                 self.screen == Screen::Playing && self.player.is_some(),
             ) {
-                tc.draw(b, &self.gui.atlas);
+                if hide_gui {
+                    tc.draw_hide_gui_button(b, &self.gui.atlas);
+                } else {
+                    tc.draw(b, &self.gui.atlas);
+                }
             }
             ui::draw_goy_hud(
                 tc,
@@ -546,6 +547,7 @@ impl Game<'_> {
                 &self.gui.atlas,
                 self.pad_in_menu(),
                 self.mobile.ui.virtual_mouse,
+                hide_gui,
             );
             let insets = self.button_safe_insets(b);
             let area = hud_room::HudArea::begin(b, insets);

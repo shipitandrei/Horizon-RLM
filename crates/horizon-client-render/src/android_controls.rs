@@ -975,7 +975,7 @@ impl TouchControls {
                 }
             }
         }
-        self.draw_custom(b, a);
+        self.draw_custom(b, a, false);
         if self.editor.is_some() {
             self.draw_editor(b, a);
         } else if let Some(point) = self.pointer() {
