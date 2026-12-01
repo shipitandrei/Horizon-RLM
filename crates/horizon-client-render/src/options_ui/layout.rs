@@ -156,7 +156,7 @@ impl OptionsUi {
                     // Video Settings... opens Horizon's graphics screen, which holds every
                     // video option, as Sodium's replaces vanilla's.
                     ("options.video", Some(Page::Graphics)),
-                    ("options.controls", Some(Page::Controls)),
+                    ("options.controls", (!cfg!(target_os = "ios")).then_some(Page::Controls)),
                     (
                         "options.language",
                         (!self.split_guest).then_some(Page::Language),

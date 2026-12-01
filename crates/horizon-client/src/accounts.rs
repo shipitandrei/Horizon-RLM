@@ -22,7 +22,14 @@ const FILES_DONE: &str = "starling-files.json";
 /// Whether the game signs in itself: on Android, or on a desktop asked to
 /// (`STARLING_ACCOUNTS=1`; the launcher signs in there otherwise).
 pub fn in_game() -> bool {
-    crate::platform::registered() || std::env::var_os("STARLING_ACCOUNTS").is_some_and(|v| v == "1")
+    // Hosted iOS: Amethyst owns account UI and account selection. Horizon's internal account UI
+    // must not be enabled just because the platform has a secure store.
+    #[cfg(target_os = "ios")]
+    return false;
+    #[cfg(not(target_os = "ios"))]
+    {
+        crate::platform::registered() || std::env::var_os("STARLING_ACCOUNTS").is_some_and(|v| v == "1")
+    }
 }
 
 /// The private folder holding `accounts.json` and the sealed secrets.

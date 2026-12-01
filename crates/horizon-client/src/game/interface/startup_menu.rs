@@ -923,6 +923,7 @@ impl Loading {
                         audio.play_button_click();
                     }
                 }
+                Event::TouchLayout if cfg!(target_os = "ios") => {},
                 Event::TouchLayout => self.open_menu_touch_editor(),
                 Event::BrowseMods => {
                     let ui = &mut self.menu.options.mod_browser;

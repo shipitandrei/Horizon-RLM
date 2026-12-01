@@ -3945,6 +3945,13 @@ impl OptionsUi {
     }
     /// Jump straight to a page (control socket / tests).
     pub fn show(&mut self, page: Page) {
+        // Amethyst owns input/control configuration on iOS. Reject direct page requests too,
+        // not just the visible entry points.
+        if cfg!(target_os = "ios")
+            && matches!(page, Page::Controls | Page::Touch | Page::Controller | Page::ControllerRadial | Page::ControllerRadialName | Page::ControllerRadialPick | Page::CustomButtons | Page::CustomButton(_) | Page::CustomPick(_, _) | Page::CustomDraw(_))
+        {
+            return;
+        }
         if page != Page::Main {
             self.push(page);
         }
@@ -4996,7 +5003,7 @@ impl OptionsUi {
             Page::Accessibility => {
                 let mut rows = vec![Row::Buttons(
                     option_widget(s, Opt::Narrator, 0.0, 0.0, 150.0),
-                    Some(button(
+                    (!cfg!(target_os = "ios")).then(|| button(
                         0.0,
                         0.0,
                         150.0,

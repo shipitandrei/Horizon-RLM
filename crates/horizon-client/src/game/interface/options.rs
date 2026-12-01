@@ -605,6 +605,7 @@ impl Game<'_> {
                 Event::OpenDataPackFolder(dir) => self.open_game_folder(&dir),
                 // The editor works over the world, or over the title before one: the menus
                 // close for it.
+                Event::TouchLayout if cfg!(target_os = "ios") => {},
                 Event::TouchLayout => {
                     self.settings.save(&Self::options_path());
                     self.screen = Screen::Playing;

@@ -403,7 +403,9 @@ impl App {
                 );
                 // Read from the app's bundle (`assets/`), as Android's from the APK.
                 horizon_client::preparer::put_shader_pack(&home);
-                // The saved Microsoft sign-in renews while the game loads.
+                // Amethyst-hosted iOS uses its native account selection. Standalone Horizon
+                // retains its own account-resume flow.
+                #[cfg(not(feature = "amethyst-host"))]
                 horizon_client::accounts::resume();
             });
             // The code mods are the ones this app was built with (iOS runs no code it did not
