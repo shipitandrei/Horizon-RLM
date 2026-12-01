@@ -77,17 +77,20 @@ declare_class!(
             let _: () = unsafe { msg_send![super(self), layoutSubviews] };
 
             let window = self.window().unwrap();
-            let window_bounds = window.bounds();
-            // If the app is started in landscape, the view frame and window bounds can be mismatched.
-            // The view frame will be in portrait and the window bounds in landscape. So apply the
-            // window bounds to the view frame to make it consistent.
-            let view_frame = self.frame();
-            if view_frame != window_bounds {
-                self.setFrame(window_bounds);
+            // Standalone Horizon owns a full UIWindow, so its view follows the window bounds.
+            // RLMLauncher embeds this UIView in Amethyst's gameplay container; UIKit's parent
+            // layout/autoresizing owns that frame. Do not overwrite it from the logical UIWindow,
+            // which still has screen-sized bounds and is not the visible host in embed mode.
+            #[cfg(not(feature = "amethyst-host"))]
+            {
+                let window_bounds = window.bounds();
+                if self.frame() != window_bounds {
+                    self.setFrame(window_bounds);
+                }
             }
 
-            // Match Window::inner_size, the Metal layer, and view-local input.
-            // Query after correcting the frame so rotation cannot report old bounds.
+            // Query the actual drawable view bounds after UIKit layout. These dimensions drive
+            // Winit's window size, Metal drawable, and view-local input coordinates.
             let bounds = self.bounds();
             let size = crate::dpi::LogicalSize {
                 width: bounds.size.width as f64,
