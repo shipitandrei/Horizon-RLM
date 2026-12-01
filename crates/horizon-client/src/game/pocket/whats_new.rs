@@ -68,10 +68,15 @@ fn card() -> std::sync::MutexGuard<'static, Card> {
     let mut card = CARD.lock().unwrap_or_else(PoisonError::into_inner);
     if !card.checked {
         card.checked = true;
-        let seen = std::fs::read_to_string(seen_path()).ok();
-        if let Some((version, _)) = crate::android::app_version() {
-            card.notes = whats_new::notes(&version);
-            card.open = whats_new::due(&version, seen.as_deref()).is_some();
+        // RLMLauncher is a separate product built around the hosted engine. Do not
+        // surface Horizon PE release cards or version nags in its UI.
+        #[cfg(not(feature = "amethyst-host"))]
+        {
+            let seen = std::fs::read_to_string(seen_path()).ok();
+            if let Some((version, _)) = crate::android::app_version() {
+                card.notes = whats_new::notes(&version);
+                card.open = whats_new::due(&version, seen.as_deref()).is_some();
+            }
         }
     }
     card

@@ -424,6 +424,24 @@ pub fn select(key: String) {
         finish(generation, result);
     });
 }
+/// Import offline profile names from a hosted launcher without changing the selected player.
+pub fn import_offline_profiles(names: Vec<String>) -> Result<(), String> {
+    let directory = dir();
+    let mut profiles = starling_account::Accounts::load(&directory);
+    for name in names {
+        let name = name.trim();
+        if !starling_account::valid_offline_name(name) {
+            continue;
+        }
+        if !profiles.offline.iter().any(|existing| existing == name) {
+            profiles.offline.push(name.to_owned());
+        }
+    }
+    profiles.save(&directory)?;
+    shared().profiles = Some(profiles);
+    Ok(())
+}
+
 pub fn add_offline(name: String) {
     let (generation, cancel) = begin(State::Resuming);
     std::thread::spawn(move || {

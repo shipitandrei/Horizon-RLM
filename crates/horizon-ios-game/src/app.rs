@@ -654,6 +654,17 @@ pub extern "C" fn horizon_account_select(key: *const std::ffi::c_char) -> bool {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn horizon_account_import_offline_profiles(names_json: *const std::ffi::c_char) -> bool {
+    let Some(text) = account_input(names_json) else {
+        return false;
+    };
+    let Ok(names) = serde_json::from_str::<Vec<String>>(&text) else {
+        return false;
+    };
+    horizon_client::accounts::import_offline_profiles(names).is_ok()
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn horizon_account_add_offline(name: *const std::ffi::c_char) -> bool {
     let Some(name) = account_input(name) else {
         return false;
@@ -687,17 +698,24 @@ pub extern "C" fn horizon_account_state_json() -> *mut std::ffi::c_char {
         State::Failed(reason) => ("failed", horizon_client::lang::get(&reason), None),
     };
     let profiles = horizon_client::accounts::profiles();
-    let accounts: Vec<serde_json::Value> = profiles.accounts.iter().map(|account| {
-        serde_json::json!({
-            "key": account.key(),
-            "uuid": account.uuid,
-            "name": account.name,
-            "provider": match account.provider {
-                horizon_client::accounts::Provider::Microsoft => "microsoft",
-                horizon_client::accounts::Provider::Ely => "ely",
-            },
-            "skin": account.skin.as_ref().map(|(url, model)| serde_json::json!({"url": url, "model": model})),
-        })
+    let accounts: Vec<serde_json::Value> = profiles.players().iter().map(|player| {
+        match player {
+            horizon_client::accounts::Player::Account(account) => serde_json::json!({
+                "key": account.key(),
+                "uuid": account.uuid,
+                "name": account.name,
+                "provider": match account.provider {
+                    horizon_client::accounts::Provider::Microsoft => "microsoft",
+                    horizon_client::accounts::Provider::Ely => "ely",
+                },
+                "skin": account.skin.as_ref().map(|(url, model)| serde_json::json!({"url": url, "model": model})),
+            }),
+            horizon_client::accounts::Player::Offline(name) => serde_json::json!({
+                "key": format!("offline:{name}"),
+                "name": name,
+                "provider": "offline",
+            }),
+        }
     }).collect();
     let active = active.map(|account| serde_json::json!({
         "key": account.key(), "uuid": account.uuid, "name": account.name,
