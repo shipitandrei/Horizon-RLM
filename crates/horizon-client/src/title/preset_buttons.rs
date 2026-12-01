@@ -96,6 +96,7 @@ impl Title {
                 }
                 // Starling's account, where the game signs in itself: in the top left corner,
                 // clear of the logo, so vanilla's buttons stay as they are.
+                #[cfg(not(target_os = "ios"))]
                 if crate::accounts::in_game() {
                     buttons.push(b(4.0, 4.0, 120.0, &account::main_label(), true, 80));
                 }

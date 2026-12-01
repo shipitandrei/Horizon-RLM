@@ -137,6 +137,10 @@ impl Game<'_> {
         true
     }
     pub(in crate::game) fn mobile_controls_enabled(&self) -> bool {
+        // Amethyst's native control overlay is the sole touchscreen control layer on iOS.
+        #[cfg(target_os = "ios")]
+        return false;
+        #[cfg(not(target_os = "ios"))]
         horizon_client::PHONE
     }
     pub(in crate::game) fn mobile_pad_end(&mut self, released: bool) {
