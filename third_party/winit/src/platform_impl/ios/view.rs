@@ -25,6 +25,11 @@ use crate::platform_impl::platform::DEVICE_ID;
 use crate::platform_impl::KeyEventExtra;
 use crate::window::{WindowAttributes, WindowId as RootWindowId};
 
+#[cfg(feature = "amethyst-host")]
+unsafe extern "C" {
+    fn RLMLauncher_isGameplayWindowFocused() -> bool;
+}
+
 pub struct WinitViewState {
     pinch_gesture_recognizer: RefCell<Option<Retained<UIPinchGestureRecognizer>>>,
     doubletap_gesture_recognizer: RefCell<Option<Retained<UITapGestureRecognizer>>>,
@@ -334,7 +339,14 @@ declare_class!(
         #[method(didMoveToWindow)]
         fn did_move_to_window(&self) {
             let _: () = unsafe { msg_send![super(self), didMoveToWindow] };
-            if self.window().is_some() { unsafe { self.becomeFirstResponder(); } }
+            if self.window().is_some() {
+                #[cfg(feature = "amethyst-host")]
+                if unsafe { RLMLauncher_isGameplayWindowFocused() } {
+                    unsafe { self.becomeFirstResponder(); }
+                }
+                #[cfg(not(feature = "amethyst-host"))]
+                unsafe { self.becomeFirstResponder(); }
+            }
         }
 
         #[method(resignFirstResponder)]

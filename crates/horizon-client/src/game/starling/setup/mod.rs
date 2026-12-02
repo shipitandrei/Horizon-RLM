@@ -857,8 +857,12 @@ impl Loading {
                 RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress);
             }
         } else {
+            // Keep the same Amethyst progress pill alive through unpacking and file
+            // preparation. Only close it when setup leaves the download/preparation phase.
+            if !matches!(&current, Step::Java(..) | Step::Unpacking | Step::Preparing(_)) {
+                unsafe { RLMLauncher_finishAmethystDownloadProgress(); }
+            }
             unsafe {
-                RLMLauncher_finishAmethystDownloadProgress();
                 RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress);
             }
         }

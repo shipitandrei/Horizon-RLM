@@ -12,6 +12,11 @@ use super::app_state::{self};
 use crate::platform::ios::{ScreenEdge, StatusBarStyle, ValidOrientations};
 use crate::window::WindowAttributes;
 
+#[cfg(feature = "amethyst-host")]
+unsafe extern "C" {
+    fn RLMLauncher_isGameplayWindowFocused() -> bool;
+}
+
 pub struct ViewControllerState {
     prefers_status_bar_hidden: Cell<bool>,
     pointer_locked: Cell<bool>,
@@ -42,7 +47,14 @@ declare_class!(
         #[method(viewDidAppear:)]
         fn view_did_appear(&self, animated: bool) {
             let _: () = unsafe { msg_send![super(self), viewDidAppear: animated] };
-            // A full-screen launcher stole first responder; restore gameplay keyboard focus.
+            // Only take keyboard focus after Amethyst promotes the hidden setup host to gameplay.
+            #[cfg(feature = "amethyst-host")]
+            if unsafe { RLMLauncher_isGameplayWindowFocused() }
+                && let Some(view) = self.view()
+            {
+                unsafe { view.becomeFirstResponder(); }
+            }
+            #[cfg(not(feature = "amethyst-host"))]
             if let Some(view) = self.view() { unsafe { view.becomeFirstResponder(); } }
         }
 
