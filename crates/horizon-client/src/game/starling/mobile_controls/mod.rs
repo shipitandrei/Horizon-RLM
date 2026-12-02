@@ -524,8 +524,6 @@ impl Game<'_> {
         let hide_gui = self.ui.hide_gui
             && self.mobile.controls.editor.is_none()
             && !self.mobile.ui.floating_menu;
-        // Keep the restoration control's hit target alive as well as its rendering.
-        self.mobile.controls.hud_hidden = self.ui.hide_gui;
         let tc = &self.mobile.controls;
         // Starling: while editing, only Horizon Android's editor draws. `TouchControls::draw`
         // would add Horizon's own editor (Done, Grid, Add buttons...) under its canvas, seen

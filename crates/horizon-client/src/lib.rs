@@ -2,7 +2,7 @@
 // The Android hooks (android.rs) call into the activity through JNI and the C library.
 // No `#![recursion_limit]` or other inner attribute horizon-mixins doesn't know here: the
 // launcher's horizon-mixins then rejects every native mod targeting this crate (#8169).
-#![cfg_attr(not(target_os = "android"), forbid(unsafe_code))]
+#![cfg_attr(not(target_os = "android"), deny(unsafe_code))]
 extern crate self as horizon_client;
 pub use horizon_client_lib::carrier_store;
 pub use horizon_client_lib::*;

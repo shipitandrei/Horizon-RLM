@@ -4,6 +4,9 @@
 //! (preparer.rs); or the resources prepared on a computer, picked as before. Drawn with the
 //! embedded Horizon font: the game's own is part of what is missing. While it waits, water to fish in (fishing.rs), and the
 //! game's settings, drawn in the low-budget skin the app carries (packaging/lowbudget).
+// The iOS host bridge is the only unsafe part of this crate: the launcher calls into these
+// exported C functions while its own UIKit controller owns the setup screens.
+#![cfg_attr(all(target_os = "ios", feature = "amethyst-host"), allow(unsafe_code))]
 mod account_form;
 pub(super) mod fishing;
 #[cfg(target_os = "android")]
