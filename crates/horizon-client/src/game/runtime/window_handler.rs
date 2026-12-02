@@ -344,6 +344,21 @@ impl Game<'_> {
                         }
                         continue;
                     }
+                    crate::game::AmethystInput::Scroll(x, y) => {
+                        if let Some(window_id) = window_id {
+                            self.handle_window_event(
+                                event_loop,
+                                window_id,
+                                winit::event::WindowEvent::MouseWheel {
+                                    device_id: winit::event::DeviceId::dummy(),
+                                    delta: winit::event::MouseScrollDelta::LineDelta(x, y),
+                                    phase: winit::event::TouchPhase::Moved,
+                                },
+                                input_trace::InputOrigin::User,
+                            );
+                        }
+                        continue;
+                    }
                     _ => {}
                 }
             }

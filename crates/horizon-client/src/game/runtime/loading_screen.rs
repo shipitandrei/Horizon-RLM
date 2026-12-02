@@ -522,6 +522,8 @@ impl Loading {
             self.play_import_sounds();
             if self.failure.is_some() && horizon_client::platform::registered() {
                 self.poll_setup();
+                #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+                self.update_native_setup();
             }
             if let Some(w) = &self.window {
                 w.request_redraw();
@@ -552,6 +554,11 @@ impl Loading {
         }
         self.poll_menu_realms(event_loop);
         if self.show_startup_console() && self.shown {
+            #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+            {
+                self.poll_setup();
+                self.update_native_setup();
+            }
             let console_due = self
                 .menu
                 .diagnostic_frame

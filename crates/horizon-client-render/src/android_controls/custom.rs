@@ -593,6 +593,13 @@ mod tests {
         assert!(t.custom_visible_for_state(0, false));
         let center = t.custom_placement(0).center;
         assert_eq!(t.custom_at(center), Some(0));
+
+        // Visibility and hit-testing are not enough: prove the restoration tap still
+        // emits the actual toggle action and releases it cleanly while the HUD is hidden.
+        assert!(t.custom_update(41, center, true, false));
+        assert_eq!(t.key_events(), [("action:key.toggleGui".into(), true)]);
+        assert!(t.custom_update(41, center, false, true));
+        assert_eq!(t.key_events(), [("action:key.toggleGui".into(), false)]);
     }
 
     #[test]

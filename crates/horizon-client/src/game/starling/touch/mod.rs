@@ -1801,7 +1801,9 @@ impl Game<'_> {
     /// The extra button under window pixel `p` while playing (not in the layout editor): its
     /// group, button id.
     fn extra_button_at(&self, p: [f32; 2]) -> Option<(String, String)> {
-        if !self.touch_playing() || self.touch.editor.is_some() {
+        // iOS: Amethyst owns the visible controls and their mappings. Never hit-test
+        // Horizon's hidden mod-button layout underneath the native overlay.
+        if !self.touch_playing() || self.touch.editor.is_some() || !self.touch_shown() {
             return None;
         }
         let config = self.touch.config.as_ref()?;

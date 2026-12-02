@@ -395,6 +395,7 @@ impl Pads {
             Input::Chat => self.touch_tap(Button::DPadRight),
             Input::Players(down) => self.touch_hold(Button::Select, down),
             Input::Pick => self.touch_tap(Button::DPadLeft),
+            Input::Scroll(..) => {}
             #[cfg(target_os = "ios")]
             Input::Key(..) | Input::Text(..) => {}
         }

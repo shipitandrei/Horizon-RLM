@@ -24,6 +24,21 @@ use std::time::Instant;
 unsafe extern "C" {
     fn RLMLauncher_updateAmethystDownloadProgress(done: u64, total: u64);
     fn RLMLauncher_finishAmethystDownloadProgress();
+    fn RLMLauncher_updateAmethystSetup(
+        state: i32,
+        title: *const std::ffi::c_char,
+        detail: *const std::ffi::c_char,
+        progress: f64,
+    );
+    fn RLMLauncher_takeAmethystSetupAction() -> i32;
+    fn RLMLauncher_takeAmethystSetupForm(
+        first: *mut std::ffi::c_char,
+        first_capacity: usize,
+        second: *mut std::ffi::c_char,
+        second_capacity: usize,
+        third: *mut std::ffi::c_char,
+        third_capacity: usize,
+    ) -> i32;
 }
 use winit::event::{Touch, TouchPhase};
 
@@ -626,6 +641,61 @@ impl Loading {
     /// Every frame on the setup: a saved sign-in renewed, the download after a sign-in, the
     /// preparing once the files are there, and the game loaded once they are prepared.
     pub(super) fn poll_setup(&mut self) {
+        #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+        unsafe {
+            match RLMLauncher_takeAmethystSetupAction() {
+                1 => self.setup_action(Action::Retry),
+                2 => self.setup_action(Action::Pick),
+                3 => self.setup_action(Action::Diagnostics),
+                4 => self.setup_action(Action::AccountBack),
+                5 => self.setup_action(Action::Offline),
+                6 => self.setup_action(Action::Settings),
+                7 => self.setup_action(Action::SignIn),
+                8 => self.setup_action(Action::Ely),
+                9 => self.setup_action(Action::Offline),
+                10 => self.setup_action(Action::PlayOffline),
+                11 => self.setup_action(Action::NotOffline),
+                12 => self.setup_action(Action::OpenLink),
+                13 => self.setup_action(Action::CopyCode),
+                14 => self.setup_action(Action::CancelSignIn),
+                15 => self.setup_action(Action::Horizon),
+                16 => self.setup_action(Action::HorizonDone),
+                action @ (17 | 18) => {
+                    let kind = if action == 17 { Kind::Ely } else { Kind::Offline };
+                    let mut first = [0 as std::ffi::c_char; 1021];
+                    let mut second = [0 as std::ffi::c_char; 1025];
+                    let mut third = [0 as std::ffi::c_char; 25];
+                    if RLMLauncher_takeAmethystSetupForm(
+                        first.as_mut_ptr(),
+                        first.len(),
+                        second.as_mut_ptr(),
+                        second.len(),
+                        third.as_mut_ptr(),
+                        third.len(),
+                    ) != 0 {
+                        let first = std::ffi::CStr::from_ptr(first.as_ptr())
+                            .to_string_lossy()
+                            .into_owned();
+                        let second = std::ffi::CStr::from_ptr(second.as_ptr())
+                            .to_string_lossy()
+                            .into_owned();
+                        let third = std::ffi::CStr::from_ptr(third.as_ptr())
+                            .to_string_lossy()
+                            .into_owned();
+                        if Form::submit_values(kind, first, second, third) {
+                            self.setup.form = None;
+                            self.setup.dismiss_signin_error = false;
+                            self.setup.cancelled = false;
+                            self.setup.provider = Some(kind);
+                            self.setup.offline_saved = kind == Kind::Offline;
+                        }
+                    }
+                }
+                19 => self.setup_action(Action::AccountBack),
+                20 => self.setup_action(Action::Register),
+                _ => {}
+            }
+        }
         self.setup.fishing.update(Instant::now());
         if self.setup.form.as_mut().is_some_and(Form::poll) {
             self.setup_action(Action::SubmitForm);
@@ -724,6 +794,71 @@ impl Loading {
             }
             _ => {}
         }
+
+    }
+
+
+    /// Publish setup state to Amethyst independently of Horizon's renderer and draw cadence.
+    #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+    pub(super) fn update_native_setup(&self) {
+        use std::ffi::CString;
+        let current = step(&self.setup, self.failure.as_deref().unwrap_or(""));
+        let (native_state, native_title, native_detail, native_progress) = match &current {
+            Step::CheckingFiles => (1, "Checking game files", "Checking the installed game data.".to_owned(), -1.0),
+            Step::Download(progress) => {
+                let detail = if progress.bytes_total > 0 {
+                    format!("Downloading required game files… {}%", (progress.bytes as f64 / progress.bytes_total as f64 * 100.0).round() as u64)
+                } else { "Downloading required game files…".to_owned() };
+                (2, "Downloading Minecraft", detail, if progress.bytes_total > 0 { progress.bytes as f64 / progress.bytes_total as f64 } else { -1.0 })
+            }
+            Step::Java(..) | Step::Unpacking => (3, "Preparing Minecraft", "Unpacking and arranging the game files.".to_owned(), -1.0),
+            Step::Preparing(line) => (3, "Preparing Minecraft", line.clone(), -1.0),
+            Step::Failed(message) => (4, "Minecraft setup failed", message.clone(), -1.0),
+            Step::SignInFailed(message) => (6, "Sign-in failed", message.clone(), -1.0),
+            Step::Start => (7, "Set up Minecraft", "Choose how you want to continue.".to_owned(), -1.0),
+            Step::Offline => (8, "Play offline?", "You will not be able to play on most servers. Signing in with Microsoft is recommended.".to_owned(), -1.0),
+            Step::Code { code, link } => (9, "Sign in with Microsoft", format!("Open {link} and enter this code: {code}"), -1.0),
+            Step::Talking(message) => (10, "Signing in", message.clone(), -1.0),
+            Step::AccountForm
+                if self
+                    .setup
+                    .form
+                    .as_ref()
+                    .is_some_and(|form| form.kind == Kind::Ely) =>
+            {
+                (
+                    13,
+                    "Sign in with Ely.by",
+                    "Enter your username, password and one-time code if required.".to_owned(),
+                    -1.0,
+                )
+            }
+            Step::AccountForm => (
+                14,
+                "Create Offline Profile",
+                "Choose a player name for this device.".to_owned(),
+                -1.0,
+            ),
+            #[cfg(target_os = "ios")]
+            Step::Horizon(false) => (11, "Coming from Horizon?", "Bring your worlds and resource packs over from Horizon's iOS app.".to_owned(), -1.0),
+            #[cfg(target_os = "ios")]
+            Step::Horizon(true) => (12, "Importing Horizon content", "Your worlds and resource packs are on their way. Continue when the import is complete.".to_owned(), -1.0),
+            Step::Done => (5, "Game files ready", "Starting Minecraft…".to_owned(), 1.0),
+            _ => (0, "", String::new(), -1.0),
+        };
+        let title = CString::new(native_title).unwrap_or_default();
+        let detail = CString::new(native_detail.replace('\0', "")).unwrap_or_default();
+        if let Step::Download(progress) = &current {
+            unsafe {
+                RLMLauncher_updateAmethystDownloadProgress(progress.bytes, progress.bytes_total);
+                RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress);
+            }
+        } else {
+            unsafe {
+                RLMLauncher_finishAmethystDownloadProgress();
+                RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress);
+            }
+        }
     }
 
     pub(super) fn draw_setup(&self, batch: &mut HudBatch, failure: &str) {
@@ -739,8 +874,16 @@ impl Loading {
         };
         let step = step(&self.setup, failure);
         #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+        if !matches!(step, Step::Download(_)) {
+            let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
+            ui.fill(0.0, 0.0, ui.w, ui.h, color::bg());
+            ui.finish();
+            self.setup.buttons.set([None; 5]);
+            self.setup.pond.set(None);
+            return;
+        }
+        #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
         if let Step::Download(progress) = &step {
-            unsafe { RLMLauncher_updateAmethystDownloadProgress(progress.bytes, progress.bytes_total); }
             let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
             ui.fill(0.0, 0.0, ui.w, ui.h, color::bg());
             ui.finish();

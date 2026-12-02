@@ -190,6 +190,21 @@ impl Form {
         }
         false
     }
+    /// Submit values collected by Amethyst's native iOS form. Keep provider validation and
+    /// account mutations here so the UIKit layer never owns authentication logic.
+    #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+    pub fn submit_values(kind: Kind, first: String, second: String, third: String) -> bool {
+        if first.trim().is_empty() || (kind == Kind::Ely && second.is_empty()) {
+            return false;
+        }
+        if kind == Kind::Ely {
+            accounts::sign_in_ely(first, second, third);
+        } else {
+            accounts::add_offline(first);
+        }
+        true
+    }
+
     pub fn submit(&mut self) -> bool {
         if self.fields[0].value.trim().is_empty()
             || (self.kind == Kind::Ely && self.fields[1].value.is_empty())

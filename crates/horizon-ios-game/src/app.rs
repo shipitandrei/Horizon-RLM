@@ -118,6 +118,11 @@ pub extern "C" fn horizon_control_text(text: *const std::ffi::c_char) {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn horizon_control_scroll(x: f32, y: f32) {
+    wake_horizon_input(horizon_client::game::AmethystInput::Scroll(x, y));
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn horizon_control_tap(button: u32) {
     use horizon_client::game::AmethystInput as Input;
     let input = match button {

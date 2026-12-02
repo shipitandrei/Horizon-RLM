@@ -1357,8 +1357,8 @@ pub struct SuggestionCompletion {
 pub struct ChatScreen {
     pub input: TextField,
     /// `ChatScreen.isDraft`: the box opened with the draft saved last time and
-    /// has not been edited since. A draft draws grey italic, and the first
-    /// Backspace clears the whole box instead of one character.
+    /// has not been edited since. A draft draws grey italic until the player
+    /// edits it; editing always uses the normal text-field cursor and selection.
     is_draft: bool,
     width: i32,
     height: i32,
@@ -2045,14 +2045,6 @@ impl ChatScreen {
     ) -> ChatAction {
         use winit::keyboard::KeyCode as K;
         if self.suggestions_key(m, c, key, shift) {
-            return ChatAction::None;
-        }
-        // ChatScreen.keyPressed: while the box holds an unedited draft, the
-        // first Backspace clears all of it rather than one character.
-        if self.is_draft && key == K::Backspace {
-            self.input.set_value(m, "");
-            self.is_draft = false;
-            self.edited(m, c);
             return ChatAction::None;
         }
         match key {

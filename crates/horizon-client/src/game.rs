@@ -75,6 +75,7 @@ include!(concat!(env!("OUT_DIR"), "/game_modules.rs"));
 #[derive(Clone, Copy, Debug)]
 pub enum AmethystInput {
     Stick(f32, f32),
+    Scroll(f32, f32),
     Jump(bool),
     Sprint(bool),
     Sneak(bool),

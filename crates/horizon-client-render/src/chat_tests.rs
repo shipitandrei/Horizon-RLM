@@ -370,11 +370,10 @@ fn history_arrows_recall_messages_and_restore_the_draft() {
 
 /// `ChatScreen.isDraft`: the box opens on the draft kept from last time
 /// (`ChatComponent.createScreen` passes `true`, which `ChatScreen.init`
-/// stores), so the text draws grey italic through `ChatScreen.formatChat`
-/// and the first Backspace clears the whole draft instead of one character.
-/// Editing the draft (`onEdited`) ends both.
+/// stores), so the text draws grey italic through `ChatScreen.formatChat`.
+/// Backspace still edits the text field normally; any edit ends the draft style.
 #[test]
-fn a_restored_draft_is_grey_italic_and_one_backspace_clears_it() {
+fn a_restored_draft_is_grey_italic_and_backspace_deletes_one_character() {
     use winit::keyboard::KeyCode::Backspace;
 
     let font = font();
@@ -422,24 +421,21 @@ fn a_restored_draft_is_grey_italic_and_one_backspace_clears_it() {
         ChatAction::None
     );
     assert_eq!(screen.value(), "half-written");
-    // A draft left alone clears whole on its first Backspace.
+    // A draft left untouched still deletes exactly one character on the first
+    // Backspace. It must not clear the whole saved message.
     let mut screen = ChatScreen::new(&m, &c, "half-written", true, 0, 640, 360, full());
     assert_eq!(
         screen.key(&m, &c, &[], Backspace, false, false),
         ChatAction::None
     );
-    assert_eq!(screen.value(), "", "the first Backspace clears the draft");
-    // The flag is gone with it: typing is ordinary text, and Backspace eats
-    // one character.
-    screen.type_text(&m, &c, "hi");
-    assert_eq!(screen.value(), "hi");
+    assert_eq!(screen.value(), "half-writte");
     let typed = input_text(&mut screen);
     assert!(!typed.spans.iter().any(|s| s.style.is_italic()));
     assert_eq!(
         screen.key(&m, &c, &[], Backspace, false, false),
         ChatAction::None
     );
-    assert_eq!(screen.value(), "h");
+    assert_eq!(screen.value(), "half-writt");
     // A box opened on ordinary text deletes one character at a time.
     let mut screen = ChatScreen::new(&m, &c, "half-written", false, 0, 640, 360, full());
     assert!(!draft_style(&input_text(&mut screen)));
