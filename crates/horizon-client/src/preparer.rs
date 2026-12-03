@@ -255,6 +255,49 @@ fn engine_tables() -> Option<PathBuf> {
     Some(crate::logging::private_home().join("assets/engine-data.zip"))
 }
 
+/// Whether iOS already has a complete resource layout made with this app's bundled tables.
+/// The setup's `prepared` flag is per-window; this check is deliberately on disk so a normal
+/// relaunch never lays out the same Minecraft installation again.
+#[cfg(target_os = "ios")]
+pub fn prepared_for_current_engine(resources: &Path) -> bool {
+    let Some(engine) = engine_tables() else {
+        return false;
+    };
+    let Some(current_id) = horizon_ios_prepare::engine_id(&engine) else {
+        return false;
+    };
+    // Match the runtime's minimum prepared-resource contract, not merely the presence of
+    // the engine stamp. A partially removed/corrupted resource folder must be assembled again.
+    const REQUIRED_FILES: [&str; 5] = [
+        "facts.json",
+        "block-tags.json",
+        "registries.json",
+        "commands.json",
+        "assets/minecraft/sounds.json",
+    ];
+    const REQUIRED_DIRS: [&str; 2] = [
+        "assets/minecraft/font",
+        "assets/minecraft/textures",
+    ];
+    if !resources.is_dir()
+        || REQUIRED_FILES.iter().any(|name| !resources.join(name).is_file())
+        || REQUIRED_DIRS.iter().any(|name| {
+            std::fs::read_dir(resources.join(name))
+                .map_or(true, |mut entries| entries.next().is_none())
+        })
+    {
+        return false;
+    }
+    let Ok(manifest) = std::fs::read(resources.join("horizon-resources.json")) else {
+        return false;
+    };
+    if serde_json::from_slice::<serde_json::Value>(&manifest).is_err() {
+        return false;
+    }
+    horizon_ios_prepare::assembled_id(resources)
+        .is_some_and(|laid_out| tables_match(Some(&laid_out), &current_id))
+}
+
 /// iOS: an app installed over an older one carries other tables than the ones `resources` was
 /// laid out from, which this engine may not read. Their manifest goes, so the start finds no
 /// prepared files and the setup lays them out again from the official files still on the

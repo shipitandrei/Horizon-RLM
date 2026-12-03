@@ -75,7 +75,17 @@ include!(concat!(env!("OUT_DIR"), "/game_modules.rs"));
 #[derive(Clone, Copy, Debug)]
 pub enum AmethystInput {
     Stick(f32, f32),
+    Look(f32, f32),
     Scroll(f32, f32),
+    /// Cursor position in physical window pixels, supplied by Amethyst native pointer input.
+    #[cfg(target_os = "ios")]
+    CursorMoved(f64, f64),
+    /// GLFW mouse button index and pressed state from Amethyst native pointer input.
+    #[cfg(target_os = "ios")]
+    MouseButton(i32, bool),
+    /// Relative pointer motion (for a captured hardware pointer or device gyro).
+    #[cfg(target_os = "ios")]
+    MouseMotion(f64, f64),
     Jump(bool),
     Sprint(bool),
     Sneak(bool),
@@ -111,6 +121,33 @@ pub fn queue_amethyst_input(input: AmethystInput) {
             if let Some(index) = pending
                 .iter()
                 .rposition(|queued| matches!(queued, AmethystInput::Stick(..)))
+            {
+                pending.remove(index);
+            }
+            pending.push(input);
+        }
+        #[cfg(target_os = "ios")]
+        AmethystInput::CursorMoved(..) => {
+            if let Some(index) = pending.iter().rposition(|queued| matches!(queued, AmethystInput::CursorMoved(..))) {
+                pending.remove(index);
+            }
+            pending.push(input);
+        }
+        #[cfg(target_os = "ios")]
+        AmethystInput::MouseMotion(x, y) => {
+            // Coalesce only adjacent motion events so key/button ordering is preserved.
+            if let Some(AmethystInput::MouseMotion(old_x, old_y)) = pending.last_mut() {
+                *old_x += x;
+                *old_y += y;
+            } else {
+                pending.push(input);
+            }
+        }
+        AmethystInput::Look(..) => {
+            // Right-stick look is also a snapshot: retain the newest position only.
+            if let Some(index) = pending
+                .iter()
+                .rposition(|queued| matches!(queued, AmethystInput::Look(..)))
             {
                 pending.remove(index);
             }

@@ -227,18 +227,27 @@ pub fn horizon_android_installed() -> bool {
 /// worlds and resource and shader packs into the import inbox, as Starling's HorizonImport.java
 /// brings Horizon Android's. False when no picker could open.
 pub fn import_horizon_android() -> bool {
-    horizon_gamecontroller::pick(
-        horizon_gamecontroller::Pick::Folder,
-        Box::new(|folders| {
-            for folder in folders {
-                let brought = bring_horizon(&folder, 0);
-                log::info!(
-                    "Horizon: {brought} worlds and packs from {} on their way",
-                    folder.display()
-                );
-            }
-        }),
-    )
+    // On the Amethyst-hosted iOS path, Amethyst owns native document pickers; Horizon does not
+    // present its own. The backend `bring_horizon` import remains available for a host to drive.
+    #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+    {
+        return false;
+    }
+    #[cfg(not(all(target_os = "ios", feature = "amethyst-host")))]
+    {
+        horizon_gamecontroller::pick(
+            horizon_gamecontroller::Pick::Folder,
+            Box::new(|folders| {
+                for folder in folders {
+                    let brought = bring_horizon(&folder, 0);
+                    log::info!(
+                        "Horizon: {brought} worlds and packs from {} on their way",
+                        folder.display()
+                    );
+                }
+            }),
+        )
+    }
 }
 
 /// How deep [`bring_horizon`] looks for worlds and packs (Horizon's profiles hold them a few
@@ -343,14 +352,23 @@ fn url_path(path: &Path) -> String {
 }
 
 fn pick_file() -> bool {
-    horizon_gamecontroller::pick(
-        horizon_gamecontroller::Pick::Files,
-        Box::new(|paths| {
-            for path in paths {
-                put_in_inbox(&path);
-            }
-        }),
-    )
+    // On the Amethyst-hosted iOS path, Amethyst presents the native picker; Horizon does not
+    // present its own. The backend `put_in_inbox` import remains available for a host to drive.
+    #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+    {
+        return false;
+    }
+    #[cfg(not(all(target_os = "ios", feature = "amethyst-host")))]
+    {
+        horizon_gamecontroller::pick(
+            horizon_gamecontroller::Pick::Files,
+            Box::new(|paths| {
+                for path in paths {
+                    put_in_inbox(&path);
+                }
+            }),
+        )
+    }
 }
 
 fn clipboard_get() -> Option<String> {

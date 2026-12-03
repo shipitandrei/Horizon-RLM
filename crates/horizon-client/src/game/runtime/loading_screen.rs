@@ -1,6 +1,7 @@
 //! The loading screen while the resources load (`Loading`), the window's app before the game
 //! takes over (`App`), and the checks a start makes first: missing or damaged prepared files,
 //! an unclean last exit, a fullscreen the window system could not show.
+#![cfg_attr(all(target_os = "ios", feature = "amethyst-host"), allow(unsafe_code))]
 use super::*;
 
 /// When the next frame of the title menu drawn while the resources load is due, if that is still
@@ -1212,7 +1213,18 @@ impl ApplicationHandler for App {
         };
         match step {
             Step::Waiting => {}
-            Step::Ready(game) => *self = App::Ready(game),
+            Step::Ready(game) => {
+                // Genuine readiness: the prepared resources actually loaded and the handoff
+                // produced a game. Promote to gameplay only now, not at `setup.starting`.
+                // Amethyst renders this; Horizon does not present UI here.
+                #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+                unsafe {
+                    let title = std::ffi::CString::new("Game files ready").unwrap_or_default();
+                    let detail = std::ffi::CString::new("Starting Minecraft…").unwrap_or_default();
+                    RLMLauncher_updateAmethystSetup(5, title.as_ptr(), detail.as_ptr(), 1.0);
+                }
+                *self = App::Ready(game);
+            }
             Step::Done => event_loop.exit(),
             Step::Failed(e) => {
                 if let App::Loading(loading) = self {
@@ -1316,4 +1328,15 @@ pub(super) fn unclean_start_recovery(settings: &mut Settings) -> bool {
         settings.file.fullscreen_resolution = None;
     }
     unclean
+}
+
+#[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+unsafe extern "C" {
+    /// Amethyst renders setup; Horizon publishes state only (no UI). `state` 5 = `App::Ready`.
+    fn RLMLauncher_updateAmethystSetup(
+        state: i32,
+        title: *const std::ffi::c_char,
+        detail: *const std::ffi::c_char,
+        progress: f64,
+    );
 }
