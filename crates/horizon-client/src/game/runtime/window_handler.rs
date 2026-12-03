@@ -344,63 +344,6 @@ impl Game<'_> {
                         }
                         continue;
                     }
-                    crate::game::AmethystInput::CursorMoved(x, y) => {
-                        if let Some(window_id) = window_id {
-                            self.handle_window_event(
-                                event_loop,
-                                window_id,
-                                winit::event::WindowEvent::CursorMoved {
-                                    device_id: winit::event::DeviceId::dummy(),
-                                    position: winit::dpi::PhysicalPosition::new(x, y),
-                                },
-                                input_trace::InputOrigin::User,
-                            );
-                        }
-                        continue;
-                    }
-                    crate::game::AmethystInput::MouseMotion(x, y) => {
-                        if self.pending_save.is_none()
-                            && !self.scripted_run()
-                            && self.captured
-                            && self.focused
-                            && self.keyboard_mouse
-                            && (!self.options.offscreen || self.split_window)
-                            && self.screen == Screen::Playing
-                        {
-                            if !self.pad_radial_captures() {
-                                if x != 0.0 || y != 0.0 {
-                                    self.pad_yield_input(event_loop);
-                                }
-                                self.grabbed_mouse_motion(x, y);
-                            }
-                        }
-                        continue;
-                    }
-                    crate::game::AmethystInput::MouseButton(button, down) => {
-                        use winit::event::MouseButton as Button;
-                        let button = match button {
-                            0 => Button::Left,
-                            1 => Button::Right,
-                            2 => Button::Middle,
-                            3 => Button::Back,
-                            4 => Button::Forward,
-                            n if n >= 5 => Button::Other(n as u16),
-                            _ => continue,
-                        };
-                        if let Some(window_id) = window_id {
-                            self.handle_window_event(
-                                event_loop,
-                                window_id,
-                                winit::event::WindowEvent::MouseInput {
-                                    device_id: winit::event::DeviceId::dummy(),
-                                    state: if down { winit::event::ElementState::Pressed } else { winit::event::ElementState::Released },
-                                    button,
-                                },
-                                input_trace::InputOrigin::User,
-                            );
-                        }
-                        continue;
-                    }
                     crate::game::AmethystInput::Scroll(x, y) => {
                         if let Some(window_id) = window_id {
                             self.handle_window_event(

@@ -371,9 +371,6 @@ impl Pads {
     pub(super) fn touch_stick(&mut self, stick: [f32; 2]) {
         self.touch.left = stick;
     }
-    pub(super) fn touch_look(&mut self, stick: [f32; 2]) {
-        self.touch.right = stick;
-    }
     /// 0: use (left trigger), 1: attack (right trigger).
     pub(super) fn touch_trigger(&mut self, trigger: usize, value: f32) {
         self.touch.triggers[trigger] = value;
@@ -384,7 +381,6 @@ impl Pads {
         use crate::game::AmethystInput as Input;
         match input {
             Input::Stick(x, y) => self.touch_stick([x, y]),
-            Input::Look(x, y) => self.touch_look([x, y]),
             Input::Jump(down) => self.touch_hold(Button::South, down),
             Input::Sprint(down) => self.touch_hold(Button::LeftStick, down),
             // Horizon's native pad maps RightStick (R3) to key.sneak.
@@ -401,7 +397,7 @@ impl Pads {
             Input::Pick => self.touch_tap(Button::DPadLeft),
             Input::Scroll(..) => {}
             #[cfg(target_os = "ios")]
-            Input::CursorMoved(..) | Input::MouseButton(..) | Input::MouseMotion(..) | Input::Key(..) | Input::Text(..) => {}
+            Input::Key(..) | Input::Text(..) => {}
         }
     }
 

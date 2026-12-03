@@ -172,14 +172,14 @@ impl AppState {
 
     fn state(&self) -> &AppStateImpl {
         match &self.app_state {
-            Some(state) => state,
+            Some(ref state) => state,
             None => bug!("`AppState` previously failed a state transition"),
         }
     }
 
     fn state_mut(&mut self) -> &mut AppStateImpl {
         match &mut self.app_state {
-            Some(state) => state,
+            Some(ref mut state) => state,
             None => bug!("`AppState` previously failed a state transition"),
         }
     }
@@ -202,7 +202,7 @@ impl AppState {
 
     fn replace_state(&mut self, new_state: AppStateImpl) -> AppStateImpl {
         match &mut self.app_state {
-            Some(state) => mem::replace(state, new_state),
+            Some(ref mut state) => mem::replace(state, new_state),
             None => bug!("`AppState` previously failed a state transition"),
         }
     }

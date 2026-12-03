@@ -10,8 +10,8 @@
 # See Cargo.toml.orig for the original contents.
 
 [package]
-edition = "2024"
-rust-version = "1.95"
+edition = "2021"
+rust-version = "1.70.0"
 name = "winit"
 version = "0.30.13"
 authors = [

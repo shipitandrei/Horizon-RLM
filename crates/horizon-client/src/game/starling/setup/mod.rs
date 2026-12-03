@@ -25,13 +25,7 @@ use std::time::Instant;
 
 #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
 unsafe extern "C" {
-    fn RLMLauncher_updateAmethystDownloadProgress(
-        done: u64,
-        total: u64,
-        files: u64,
-        files_total: u64,
-        downloaded_bytes: u64,
-    );
+    fn RLMLauncher_updateAmethystDownloadProgress(done: u64, total: u64);
     fn RLMLauncher_finishAmethystDownloadProgress();
     fn RLMLauncher_updateAmethystSetup(
         state: i32,
@@ -356,24 +350,14 @@ pub(super) static HORIZON_LATER: std::sync::atomic::AtomicBool =
 /// Whether to offer Horizon Android's worlds and packs: it is installed, and not answered yet.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn horizon_offer(setup: &Setup) -> bool {
-    // Amethyst owns the launcher UI; it must not surface Horizon's own "Coming from Horizon?"
-    // import onboarding. The backend import remains available if a host explicitly drives it.
-    #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
-    {
-        let _ = setup;
+    if horizon_answered().exists() || HORIZON_LATER.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
-    #[cfg(not(all(target_os = "ios", feature = "amethyst-host")))]
-    {
-        if horizon_answered().exists() || HORIZON_LATER.load(std::sync::atomic::Ordering::Relaxed) {
-            return false;
-        }
-        setup.horizon_installed.get().unwrap_or_else(|| {
-            let installed = crate::android::horizon_android_installed();
-            setup.horizon_installed.set(Some(installed));
-            installed
-        })
-    }
+    setup.horizon_installed.get().unwrap_or_else(|| {
+        let installed = crate::android::horizon_android_installed();
+        setup.horizon_installed.set(Some(installed));
+        installed
+    })
 }
 
 fn mb(bytes: u64) -> String {
@@ -731,10 +715,7 @@ impl Loading {
                 self.setup.form_keyboard = typing;
             }
         }
-        if self.setup.offline_saved
-            && matches!(accounts::state(), State::OfflineProfile(_))
-            && !accounts::download_cancelled()
-        {
+        if self.setup.offline_saved && matches!(accounts::state(), State::OfflineProfile(_)) {
             self.setup.offline_saved = false;
             accounts::download_files();
         }
@@ -796,31 +777,12 @@ impl Loading {
         if preparer::running() {
             return;
         }
-        // iOS keeps the assembled resources between launches. `Setup::prepared` only lasts
-        // for this window, so consult the on-disk engine ID and resource manifest before
-        // starting another full assembly. A changed app bundle or incomplete layout still
-        // takes the normal preparation path below.
-        #[cfg(target_os = "ios")]
-        if !self.setup.prepared
-            && accounts::files() == Files::Ready
-            && preparer::prepared_for_current_engine(&self.vanilla_root)
-        {
-            self.setup.prepared = true;
-            self.audio = None;
-            match self.retry() {
-                Ok(()) => self.setup.starting = true,
-                Err(e) => self.failure = Some(e.to_string()),
-            }
-            return;
-        }
         match (accounts::files(), accounts::state()) {
             (Files::Ready, _) if preparer::stage() == Stage::Idle && !self.setup.prepared => {
                 preparer::start(self.vanilla_root.clone());
             }
             (Files::Missing, State::SignedIn(_))
-                if !self.setup.cancelled
-                    && self.setup.form.is_none()
-                    && !accounts::download_cancelled() =>
+                if !self.setup.cancelled && self.setup.form.is_none() =>
             {
                 accounts::download_files()
             }
@@ -829,9 +791,7 @@ impl Loading {
             // presenting Horizon's own sign-in/setup choices over the hosted launcher.
             #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
             (Files::Missing, State::OfflineProfile(_))
-                if !self.setup.cancelled
-                    && self.setup.form.is_none()
-                    && !accounts::download_cancelled() =>
+                if !self.setup.cancelled && self.setup.form.is_none() =>
             {
                 accounts::download_files()
             }
@@ -886,23 +846,14 @@ impl Loading {
             Step::Horizon(false) => (11, "Coming from Horizon?", "Bring your worlds and resource packs over from Horizon's iOS app.".to_owned(), -1.0),
             #[cfg(target_os = "ios")]
             Step::Horizon(true) => (12, "Importing Horizon content", "Your worlds and resource packs are on their way. Continue when the import is complete.".to_owned(), -1.0),
-            // Prepared resources are loaded; actual gameplay promotion (state 5) is published
-            // only when `App::Ready` is reached, not here. See `loading_screen::about_to_wait`.
-            // Emit state 0 here (close any progress pill); `loading_screen` emits state 5.
-            Step::Done => (0, "", String::new(), -1.0),
+            Step::Done => (5, "Game files ready", "Starting Minecraft…".to_owned(), 1.0),
             _ => (0, "", String::new(), -1.0),
         };
         let title = CString::new(native_title).unwrap_or_default();
         let detail = CString::new(native_detail.replace('\0', "")).unwrap_or_default();
         if let Step::Download(progress) = &current {
             unsafe {
-                RLMLauncher_updateAmethystDownloadProgress(
-                    progress.bytes,
-                    progress.bytes_total,
-                    progress.files as u64,
-                    progress.files_total as u64,
-                    progress.downloaded_bytes,
-                );
+                RLMLauncher_updateAmethystDownloadProgress(progress.bytes, progress.bytes_total);
                 RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress);
             }
         } else {
@@ -1393,31 +1344,14 @@ impl Loading {
                 self.setup.fishing.release(Instant::now());
                 self.setup.fishing_open = false;
             }
-            Action::Settings => {
-                // On the Amethyst-hosted iOS path, Amethyst owns launcher/setup UI; do not open
-                // Horizon's in-engine options. Gameplay options are unaffected once the game runs.
-                #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
-                {
-                    // no-op: Amethyst presents native setup; no Horizon menu.
-                }
-                #[cfg(not(all(target_os = "ios", feature = "amethyst-host")))]
-                {
-                    self.open_menu_options(horizon_client::options_ui::Page::Main)
-                }
-            }
+            Action::Settings => self.open_menu_options(horizon_client::options_ui::Page::Main),
             Action::Diagnostics => {
                 if let Some(form) = &mut self.setup.form {
                     form.hide();
                 }
-                // On the Amethyst-hosted iOS path, Amethyst owns diagnostics presentation; do not
-                // open Horizon's in-engine diagnostics. Keep backend recovery, just not UI.
-                #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
-                {
-                    // no-op for UI; Amethyst reads `horizon_install_state_json`/`horizon_download_state_json`.
-                }
                 #[cfg(target_os = "android")]
                 crate::android::open_recovery();
-                #[cfg(all(not(target_os = "android"), not(all(target_os = "ios", feature = "amethyst-host"))))]
+                #[cfg(not(target_os = "android"))]
                 self.open_menu_options(horizon_client::options_ui::Page::Diagnostics);
             }
             Action::Retry => match (preparer::stage(), accounts::files()) {

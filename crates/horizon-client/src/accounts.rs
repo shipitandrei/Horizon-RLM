@@ -19,18 +19,6 @@ const RENEW_EVERY: Duration = Duration::from_secs(20 * 60);
 /// Written beside the official files once every one of them is fetched and checked.
 const FILES_DONE: &str = "starling-files.json";
 
-/// A host (Amethyst) cancelled the in-progress download. While set, `setup` must not restart it
-/// automatically; `download_files` clears it. The backend downloader is unchanged.
-static DOWNLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
-/// A retry requested while the cancelled worker is still unwinding. It is started only after
-/// that worker has relinquished the shared download state.
-static DOWNLOAD_RETRY_REQUESTED: AtomicBool = AtomicBool::new(false);
-
-/// Whether a host cancelled the current download and automatic restart should be skipped.
-pub fn download_cancelled() -> bool {
-    DOWNLOAD_CANCELLED.load(Ordering::Relaxed)
-}
-
 /// Whether the game signs in itself: on Android, or on a desktop asked to
 /// (`STARLING_ACCOUNTS=1`; the launcher signs in there otherwise).
 pub fn in_game() -> bool {
@@ -190,8 +178,6 @@ struct Shared {
     generation: u64,
     state: State,
     files: Files,
-    /// Monotonically increasing identity for the current official-files download attempt.
-    files_generation: u64,
     /// Set to stop the sign-in or the download in progress.
     cancel: Option<Arc<AtomicBool>>,
     files_cancel: Option<Arc<AtomicBool>>,
@@ -587,19 +573,14 @@ pub fn sign_out() -> Result<(), String> {
 /// interrupted one left.
 pub fn download_files() {
     let cancel = Arc::new(AtomicBool::new(false));
-    let generation = {
+    {
         let mut s = shared();
         if matches!(s.files, Files::Checking | Files::Downloading(_)) {
             return;
         }
-        s.files_generation = s.files_generation.wrapping_add(1).max(1);
-        let generation = s.files_generation;
         s.files = Files::Checking;
         s.files_cancel = Some(cancel.clone());
-        // A new attempt clears a previous cancellation; the backend itself is unchanged.
-        DOWNLOAD_CANCELLED.store(false, Ordering::Relaxed);
-        generation
-    };
+    }
     let working = KeepWorking::new("files", "Downloading the game files");
     std::thread::spawn(move || {
         let _working = working;
@@ -616,9 +597,7 @@ pub fn download_files() {
                     );
                 }
                 let mut s = shared();
-                if s.files_generation == generation
-                    && matches!(s.files, Files::Checking | Files::Downloading(_))
-                {
+                if matches!(s.files, Files::Checking | Files::Downloading(_)) {
                     s.files = Files::Downloading(p);
                 }
             };
@@ -645,36 +624,22 @@ pub fn download_files() {
             });
             std::fs::write(root.join(FILES_DONE), done.to_string()).map_err(|e| e.to_string())
         })();
-        let should_retry = {
-            let mut s = shared();
-            if s.files_generation != generation {
-                // A superseded worker must never publish progress or completion over a newer run.
-                false
-            } else {
-                s.files_cancel = None;
-                s.files = match result {
-                    Ok(()) => {
-                        log::info!(
-                            "Starling: game files verified in {:.1} s",
-                            started.elapsed().as_secs_f64()
-                        );
-                        Files::Ready
-                    }
-                    Err(_) if cancel.load(Ordering::Relaxed) => Files::Missing,
-                    Err(e) => {
-                        log::warn!("Horizon: the game files were not fetched: {e}");
-                        Files::Failed(e)
-                    }
-                };
-                let retry_requested = DOWNLOAD_RETRY_REQUESTED.swap(false, Ordering::Relaxed);
-                retry_requested
-                    && cancel.load(Ordering::Relaxed)
-                    && matches!(&s.files, Files::Missing)
+        let mut s = shared();
+        s.files_cancel = None;
+        s.files = match result {
+            Ok(()) => {
+                log::info!(
+                    "Starling: game files verified in {:.1} s",
+                    started.elapsed().as_secs_f64()
+                );
+                Files::Ready
+            }
+            Err(_) if cancel.load(Ordering::Relaxed) => Files::Missing,
+            Err(e) => {
+                log::warn!("Horizon: the game files were not fetched: {e}");
+                Files::Failed(e)
             }
         };
-        if should_retry {
-            download_files();
-        }
     });
 }
 
@@ -712,27 +677,7 @@ pub fn drop_files() {
 
 /// Stop the download in progress (what it fetched stays for the next one).
 pub fn cancel_download() {
-    let mut s = shared();
-    if let Some(cancel) = s.files_cancel.as_ref() {
+    if let Some(cancel) = shared().files_cancel.take() {
         cancel.store(true, Ordering::Relaxed);
     }
-    // Tell the host a cancellation was requested and stop `setup` restarting it; nothing fetched
-    // so far is removed. Keep the handle until the worker exits so a retry can be queued safely.
-    DOWNLOAD_CANCELLED.store(true, Ordering::Relaxed);
-}
-
-/// Explicit host request to start or resume the official-files download. Duplicate requests while
-/// active are ignored. If cancellation is still unwinding, queue exactly one retry after the old
-/// worker has released the shared state instead of racing a second downloader against it.
-pub fn request_download() {
-    let s = shared();
-    if matches!(s.files, Files::Checking | Files::Downloading(_)) {
-        if DOWNLOAD_CANCELLED.load(Ordering::Relaxed) {
-            DOWNLOAD_RETRY_REQUESTED.store(true, Ordering::Relaxed);
-        }
-        return;
-    }
-    drop(s);
-    DOWNLOAD_RETRY_REQUESTED.store(false, Ordering::Relaxed);
-    download_files();
 }

@@ -81,15 +81,6 @@ pub extern "C" fn horizon_control_stick(x: f32, y: f32) {
     ));
 }
 
-/// Supplies the physical right-stick position to Horizon's native controller look path.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_control_look(x: f32, y: f32) {
-    wake_horizon_input(horizon_client::game::AmethystInput::Look(
-        x.clamp(-1.0, 1.0),
-        y.clamp(-1.0, 1.0),
-    ));
-}
-
 /// Button IDs: 0 jump, 1 sprint, 2 attack, 3 use, 4 players, 5 sneak.
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_control_button(button: u32, down: bool) {
@@ -124,24 +115,6 @@ pub extern "C" fn horizon_control_text(text: *const std::ffi::c_char) {
     for character in text.chars() {
         wake_horizon_input(horizon_client::game::AmethystInput::Text(character as u32));
     }
-}
-
-/// Moves the native pointer in physical Winit window pixels.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_control_mouse_move(x: f64, y: f64) {
-    wake_horizon_input(horizon_client::game::AmethystInput::CursorMoved(x, y));
-}
-
-/// Relative mouse motion in physical pixels; applied only while Horizon has captured input.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_control_mouse_motion(x: f64, y: f64) {
-    wake_horizon_input(horizon_client::game::AmethystInput::MouseMotion(x, y));
-}
-
-/// GLFW mouse button index (0 left, 1 right, 2 middle, 3+ auxiliary).
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_control_mouse_button(button: i32, down: bool) {
-    wake_horizon_input(horizon_client::game::AmethystInput::MouseButton(button, down));
 }
 
 #[unsafe(no_mangle)]
@@ -500,29 +473,20 @@ impl App {
             // for its next start (the world it was opening, game/starling/world_content.rs).
             log::info!("Horizon: the game ended to start again: asking to reopen the app");
             log::logger().flush();
-            // Amethyst owns application-level notices. Horizon does not present its own alert;
-            // it requests the host's native restart notice. Standalone Horizon keeps `notice`.
-            #[cfg(feature = "amethyst-host")]
-            unsafe {
-                amethyst_show_restart_notice();
-            }
-            #[cfg(not(feature = "amethyst-host"))]
-            {
-                let name = horizon_client::APP_NAME;
-                let shown = horizon_gamecontroller::notice(
-                    &horizon_client::lang::get_or("pocket.restart.title", "Open %s again")
-                        .replace("%s", name),
-                    &horizon_client::lang::get_or(
-                        "pocket.restart.message",
-                        "Your game is saved. %s has to start again to go on, and iOS lets no app \
-                         open itself: tap OK, then open %s again.",
-                    )
+            let name = horizon_client::APP_NAME;
+            let shown = horizon_gamecontroller::notice(
+                &horizon_client::lang::get_or("pocket.restart.title", "Open %s again")
                     .replace("%s", name),
-                    &horizon_client::lang::get_or("gui.ok", "OK"),
-                );
-                if !shown {
-                    std::process::exit(0);
-                }
+                &horizon_client::lang::get_or(
+                    "pocket.restart.message",
+                    "Your game is saved. %s has to start again to go on, and iOS lets no app \
+                     open itself: tap OK, then open %s again.",
+                )
+                .replace("%s", name),
+                &horizon_client::lang::get_or("gui.ok", "OK"),
+            );
+            if !shown {
+                std::process::exit(0);
             }
             self.closing = true;
         } else {
@@ -783,92 +747,6 @@ pub extern "C" fn horizon_account_state_json() -> *mut std::ffi::c_char {
 pub extern "C" fn horizon_account_string_free(value: *mut std::ffi::c_char) {
     if !value.is_null() {
         // SAFETY: the pointer was returned by `CString::into_raw` above, exactly once.
-        unsafe { drop(std::ffi::CString::from_raw(value)); }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Amethyst ownership bridge: headless backend state + controls. No UI is
-// presented by Horizon here; Amethyst renders and drives. No new downloader
-// or preparation pipeline is created; existing `accounts`/`preparer` backends
-// are exposed. Credentials are never returned. These are no-ops if not called.
-// ---------------------------------------------------------------------------
-
-fn json_string(value: serde_json::Value) -> *mut std::ffi::c_char {
-    match std::ffi::CString::new(value.to_string()) {
-        Ok(s) => s.into_raw(),
-        Err(_) => std::ptr::null_mut(),
-    }
-}
-
-/// Cancel an in-progress game-file download. What was fetched stays for a later resume;
-/// automatic restart is suppressed until `horizon_request_download`. No UI. Backend preserved.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_cancel_download() {
-    horizon_client::accounts::cancel_download();
-}
-
-/// Start (or resume) fetching the official game files using the existing backend downloader.
-/// Amethyst owns the workflow; this only runs `accounts::download_files`. No UI.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_request_download() {
-    horizon_client::accounts::request_download();
-}
-
-/// Genuine download backend state + progress as JSON. `state` is
-/// `missing|checking|downloading|ready|failed`. When `downloading`, real
-/// `files`,`files_total`,`bytes`,`bytes_total`,`downloaded_bytes` are present. No fabricated
-/// values. Free with `horizon_engine_string_free`.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_download_state_json() -> *mut std::ffi::c_char {
-    use horizon_client::accounts::{self, Files};
-    match accounts::files() {
-        Files::Missing => json_string(serde_json::json!({ "state": "missing" })),
-        Files::Checking => json_string(serde_json::json!({ "state": "checking" })),
-        Files::Ready => json_string(serde_json::json!({ "state": "ready" })),
-        Files::Failed(e) => json_string(serde_json::json!({ "state": "failed", "error": e })),
-        Files::Downloading(p) => json_string(serde_json::json!({
-            "state": "downloading",
-            "files": p.files,
-            "files_total": p.files_total,
-            "bytes": p.bytes,
-            "bytes_total": p.bytes_total,
-            "downloaded_bytes": p.downloaded_bytes,
-        })),
-    }
-}
-
-/// Genuine installation / preparation readiness as JSON. `ready` reflects real
-/// `accounts::files()==Ready`, `preparer::stage()`, and `prepared_for_current_engine`. No
-/// fabricated readiness. Free with `horizon_engine_string_free`.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_install_state_json() -> *mut std::ffi::c_char {
-    let private = horizon_client::logging::private_home();
-    let resources = private.join("resources");
-    let files_ready = horizon_client::accounts::files() == horizon_client::accounts::Files::Ready;
-    let stage = horizon_client::preparer::stage();
-    let preparing = horizon_client::preparer::running();
-    let prepared = horizon_client::preparer::prepared_for_current_engine(&resources);
-    let prepare_failed = matches!(&stage, horizon_client::preparer::Stage::Failed(_));
-    let ready = files_ready && prepared && !preparing && !prepare_failed;
-    let minecraft_version = starling_account::files::Pins::starling().version;
-    json_string(serde_json::json!({
-        "files_ready": files_ready,
-        "prepared": prepared,
-        "preparing": preparing,
-        "prepare_failed": prepare_failed,
-        "prepare_stage": format!("{stage:?}"),
-        "ready": ready,
-        "minecraft_version": minecraft_version,
-        "resources_path": resources.display().to_string(),
-    }))
-}
-
-/// Free a string returned by `horizon_download_state_json`/`horizon_install_state_json`.
-#[unsafe(no_mangle)]
-pub extern "C" fn horizon_engine_string_free(value: *mut std::ffi::c_char) {
-    if !value.is_null() {
-        // SAFETY: pointer was returned by `CString::into_raw` above, exactly once.
         unsafe { drop(std::ffi::CString::from_raw(value)); }
     }
 }
