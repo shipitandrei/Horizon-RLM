@@ -49,10 +49,10 @@ declare_class!(
             let _: () = unsafe { msg_send![super(self), viewDidAppear: animated] };
             // Only take keyboard focus after Amethyst promotes the hidden setup host to gameplay.
             #[cfg(feature = "amethyst-host")]
-            if unsafe { RLMLauncher_isGameplayWindowFocused() }
-                && let Some(view) = self.view()
-            {
-                unsafe { view.becomeFirstResponder(); }
+            if unsafe { RLMLauncher_isGameplayWindowFocused() } {
+                if let Some(view) = self.view() {
+                    unsafe { view.becomeFirstResponder(); }
+                }
             }
             #[cfg(not(feature = "amethyst-host"))]
             if let Some(view) = self.view() { unsafe { view.becomeFirstResponder(); } }
