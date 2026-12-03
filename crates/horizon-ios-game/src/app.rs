@@ -122,6 +122,12 @@ pub extern "C" fn horizon_control_scroll(x: f32, y: f32) {
     wake_horizon_input(horizon_client::game::AmethystInput::Scroll(x, y));
 }
 
+/// Toggles Horizon's existing virtual mouse from Amethyst's virtual-mouse HUD button.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_control_virtual_mouse_toggle() {
+    wake_horizon_input(horizon_client::game::AmethystInput::VirtualMouseToggle);
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn horizon_control_tap(button: u32) {
     use horizon_client::game::AmethystInput as Input;

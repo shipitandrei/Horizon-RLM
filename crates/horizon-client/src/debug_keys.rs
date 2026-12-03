@@ -185,7 +185,11 @@ impl DebugKeys {
                 screen,
                 OpenScreen::PauseWithoutMenu | OpenScreen::GameModeSwitcher
             );
-        if same && key == modifier && action == KeyAction::Release {
+        // A release can arrive without a matching press when a host clears every
+        // control on backgrounding (Amethyst does this before Winit loses focus).
+        // Vanilla toggles F3 only when its modifier was actually held; an orphaned
+        // release must never turn diagnostics on while the app enters the switcher.
+        if same && key == modifier && action == KeyAction::Release && modifier_down {
             if self.used_debug_key_as_modifier {
                 self.used_debug_key_as_modifier = false;
             } else {
@@ -314,6 +318,24 @@ mod tests {
         assert_eq!(h.overlay, 0);
         assert!(!release(&mut k, &mut h, &b, F3));
         assert_eq!(h.overlay, 1);
+        assert!(!k.modifier_down);
+    }
+
+    #[test]
+    fn orphaned_f3_release_does_not_turn_on_the_overlay() {
+        let (mut k, mut h, b) = (DebugKeys::default(), Host::default(), KeyBinds::default());
+
+        // The iOS host releases every configured control on backgrounding,
+        // including keys that were never pressed. That must not count as F3-up.
+        assert!(!release(&mut k, &mut h, &b, F3));
+        assert_eq!(h.overlay, 0);
+        assert!(!k.modifier_down);
+
+        // Nor may a delayed release after focus reset toggle the overlay.
+        press(&mut k, &mut h, &b, F3, 1);
+        k.reset();
+        assert!(!release(&mut k, &mut h, &b, F3));
+        assert_eq!(h.overlay, 0);
         assert!(!k.modifier_down);
     }
 

@@ -1776,7 +1776,27 @@ impl Game<'_> {
         // Gui.setScreen -> KeyMapping.releaseAll: the title or disconnect
         // screen releases every held key. Its release goes to that screen,
         // so a key kept here would still be down in the next world (#3246).
+        // Touch-generated holds live in a separate set; clear those too, since
+        // a disconnect can happen before UIKit delivers the matching touch-up.
+        self.mobile_release_custom_keys();
         self.keys.clear();
+        self.physical_keys.clear();
+        self.native_input.mappings.set_all_up();
+        self.modifiers = winit::keyboard::ModifiersState::empty();
+        // Mirror the normal input-release path so a lost Shift key-up cannot
+        // leave the sneak mapping logically pressed across the next session.
+        let options = [self.settings.toggle_crouch, self.settings.toggle_sprint];
+        for (slot, name) in [(0, "key.sneak"), (1, "key.sprint")] {
+            if !self.input_holds(name) {
+                self.toggles.key(
+                    slot,
+                    horizon_client::keymapping::KeyAction::Release,
+                    false,
+                    options[slot],
+                );
+            }
+            self.sync_toggle(slot);
+        }
         self.left = false;
         self.right = false;
         // The shared world is closing: its invite code ends with it.

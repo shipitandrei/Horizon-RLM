@@ -95,6 +95,9 @@ pub enum AmethystInput {
     /// Committed text from Amethyst's iOS keyboard/text field.
     #[cfg(target_os = "ios")]
     Text(u32),
+    /// Toggle Horizon's existing in-game virtual mouse from Amethyst's HUD.
+    #[cfg(target_os = "ios")]
+    VirtualMouseToggle,
 }
 static AMETHYST_INPUTS: OnceLock<Mutex<Vec<AmethystInput>>> = OnceLock::new();
 

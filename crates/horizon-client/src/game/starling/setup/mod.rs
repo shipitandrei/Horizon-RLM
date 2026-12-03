@@ -32,6 +32,8 @@ unsafe extern "C" {
         title: *const std::ffi::c_char,
         detail: *const std::ffi::c_char,
         progress: f64,
+        downloaded_bytes: u64,
+        total_bytes: u64,
     );
     fn RLMLauncher_takeAmethystSetupAction() -> i32;
     fn RLMLauncher_takeAmethystSetupForm(
@@ -223,6 +225,10 @@ impl Setup {
 }
 
 /// Whether the step is a wait worth passing (the water shows).
+fn needs_preparation(resources: &std::path::Path) -> bool {
+    !resources.join("horizon-resources.json").is_file()
+}
+
 fn waiting(step: &Step) -> bool {
     matches!(
         step,
@@ -778,7 +784,11 @@ impl Loading {
             return;
         }
         match (accounts::files(), accounts::state()) {
-            (Files::Ready, _) if preparer::stage() == Stage::Idle && !self.setup.prepared => {
+            (Files::Ready, _)
+                if preparer::stage() == Stage::Idle
+                    && !self.setup.prepared
+                    && needs_preparation(&self.vanilla_root) =>
+            {
                 preparer::start(self.vanilla_root.clone());
             }
             (Files::Missing, State::SignedIn(_))
@@ -801,6 +811,31 @@ impl Loading {
     }
 
 
+
+/// Convert the preparer's existing file counters into the native progress view's fraction.
+/// Some preparation stages only have a descriptive status line, so those remain indeterminate.
+#[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+fn preparation_progress(line: &str) -> f64 {
+    let counters = line
+        .strip_prefix("Control textures: ")
+        .and_then(|value| value.split_once('/'))
+        .or_else(|| {
+            line.strip_suffix(" files")
+                .and_then(|value| value.rsplit_once(" of "))
+        });
+    let Some((done, total)) = counters else {
+        return -1.0;
+    };
+    let (Ok(done), Ok(total)) = (done.trim().parse::<u64>(), total.trim().parse::<u64>()) else {
+        return -1.0;
+    };
+    if total == 0 {
+        -1.0
+    } else {
+        (done.min(total) as f64 / total as f64).clamp(0.0, 1.0)
+    }
+}
+
     /// Publish setup state to Amethyst independently of Horizon's renderer and draw cadence.
     #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
     pub(super) fn update_native_setup(&self) {
@@ -815,7 +850,7 @@ impl Loading {
                 (2, "Downloading Minecraft", detail, if progress.bytes_total > 0 { progress.bytes as f64 / progress.bytes_total as f64 } else { -1.0 })
             }
             Step::Java(..) | Step::Unpacking => (3, "Preparing Minecraft", "Unpacking and arranging the game files.".to_owned(), -1.0),
-            Step::Preparing(line) => (3, "Preparing Minecraft", line.clone(), -1.0),
+            Step::Preparing(line) => (3, "Preparing Minecraft", line.clone(), preparation_progress(line)),
             Step::Failed(message) => (4, "Minecraft setup failed", message.clone(), -1.0),
             Step::SignInFailed(message) => (6, "Sign-in failed", message.clone(), -1.0),
             Step::Start => (7, "Set up Minecraft", "Choose how you want to continue.".to_owned(), -1.0),
@@ -851,15 +886,19 @@ impl Loading {
         };
         let title = CString::new(native_title).unwrap_or_default();
         let detail = CString::new(native_detail.replace('\0', "")).unwrap_or_default();
+        let (downloaded_bytes, total_bytes) = match &current {
+            Step::Download(progress) => (progress.bytes, progress.bytes_total),
+            _ => (0, 0),
+        };
         if let Step::Download(progress) = &current {
             unsafe {
                 RLMLauncher_updateAmethystDownloadProgress(progress.bytes, progress.bytes_total);
-                RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress);
+                RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress, downloaded_bytes, total_bytes);
             }
         } else {
             unsafe {
                 RLMLauncher_finishAmethystDownloadProgress();
-                RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress);
+                RLMLauncher_updateAmethystSetup(native_state, title.as_ptr(), detail.as_ptr(), native_progress, downloaded_bytes, total_bytes);
             }
         }
     }
@@ -1368,6 +1407,14 @@ impl Loading {
 #[cfg(test)]
 mod account_tests {
     use super::*;
+
+    #[test]
+    fn existing_prepared_resources_do_not_trigger_preparation_again() {
+        let root = tempfile::tempdir().unwrap();
+        assert!(needs_preparation(root.path()));
+        std::fs::write(root.path().join("horizon-resources.json"), b"{}").unwrap();
+        assert!(!needs_preparation(root.path()));
+    }
     #[test]
     fn first_start_offers_both_providers_offline_and_import_without_losing_diagnostics_slot() {
         let actions: Vec<_> = buttons(&Step::Start).into_iter().map(|(_, a)| a).collect();

@@ -275,6 +275,10 @@ impl Game<'_> {
             {
                 let window_id = self.window.as_ref().map(|window| window.id());
                 match input {
+                    crate::game::AmethystInput::VirtualMouseToggle => {
+                        self.android_custom_token_tap("mouse.virtual.toggle");
+                        continue;
+                    }
                     crate::game::AmethystInput::Key(code, down) => {
                         if let (Some(window_id), Some(key)) = (window_id, amethyst_glfw_key(code)) {
                             let event = winit::event::WindowEvent::KeyboardInput {

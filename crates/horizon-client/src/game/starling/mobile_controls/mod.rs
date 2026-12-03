@@ -190,6 +190,12 @@ impl Game<'_> {
         false
     }
     /// GoY's virtual Shift is independent of Android's physical modifier reports.
+    /// Drop touch-generated key holds when the active world/session is torn down.
+    /// UIKit may have lost the matching touch-up by the time a disconnect occurs.
+    pub(in crate::game) fn mobile_release_custom_keys(&mut self) {
+        self.mobile.custom_keys.clear();
+    }
+
     pub(in crate::game) fn mobile_sneak_held(&self) -> bool {
         self.screen == Screen::Playing
             && self.title.is_none()
@@ -1042,7 +1048,7 @@ impl Game<'_> {
         self.android_dispatch_custom_token(token, down);
     }
 
-    pub(super) fn android_custom_token_tap(&mut self, token: &str) {
+    pub(in crate::game) fn android_custom_token_tap(&mut self, token: &str) {
         self.android_custom_token_edge(token, true);
         if token != "mouse.virtual.toggle"
             && token != "mouse.scroll.up"
