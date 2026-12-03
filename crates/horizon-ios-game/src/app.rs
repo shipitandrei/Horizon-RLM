@@ -851,7 +851,7 @@ pub extern "C" fn horizon_install_state_json() -> *mut std::ffi::c_char {
     let prepared = horizon_client::preparer::prepared_for_current_engine(&resources);
     let prepare_failed = matches!(&stage, horizon_client::preparer::Stage::Failed(_));
     let ready = files_ready && prepared && !preparing && !prepare_failed;
-    let minecraft_version = horizon_client::accounts::Pins::starling().version;
+    let minecraft_version = starling_account::files::Pins::starling().version;
     json_string(serde_json::json!({
         "files_ready": files_ready,
         "prepared": prepared,

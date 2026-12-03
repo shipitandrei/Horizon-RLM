@@ -38,7 +38,7 @@ pub(super) fn attached() -> bool {
 }
 
 #[link(name = "GameController", kind = "framework")]
-extern "C" {}
+unsafe extern "C" {}
 
 #[derive(Default)]
 pub(super) struct Mouse {
