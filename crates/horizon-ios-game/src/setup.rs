@@ -104,20 +104,22 @@ fn missing_archives(private: &Path) -> Vec<&'static str> {
         .collect()
 }
 
-/// The preparer's file counters as a fraction. Some stages only have a status line: those stay
-/// indeterminate (-1).
+/// Read the counter from a preparer status line. The preparer uses several forms, including
+/// `Preparing blocks: 30/60`, `Control textures: 30/60`, and `30 of 60 files`.
+fn preparation_counters(line: &str) -> Option<(u64, u64)> {
+    let value = line
+        .rsplit_once(':')
+        .map_or(line, |(_, value)| value)
+        .trim();
+    let (done, total) = value
+        .split_once('/')
+        .or_else(|| value.strip_suffix(" files").and_then(|v| v.rsplit_once(" of ")))?;
+    Some((done.trim().parse().ok()?, total.trim().parse().ok()?))
+}
+
+/// The preparer's counters as a fraction. Descriptive status lines stay indeterminate (-1).
 fn preparation_progress(line: &str) -> f64 {
-    let counters = line
-        .strip_prefix("Control textures: ")
-        .and_then(|value| value.split_once('/'))
-        .or_else(|| {
-            line.strip_suffix(" files")
-                .and_then(|value| value.rsplit_once(" of "))
-        });
-    let Some((done, total)) = counters else {
-        return -1.0;
-    };
-    let (Ok(done), Ok(total)) = (done.trim().parse::<u64>(), total.trim().parse::<u64>()) else {
+    let Some((done, total)) = preparation_counters(line) else {
         return -1.0;
     };
     if total == 0 {
@@ -125,6 +127,19 @@ fn preparation_progress(line: &str) -> f64 {
     } else {
         (done.min(total) as f64 / total as f64).clamp(0.0, 1.0)
     }
+}
+
+/// Preparation counters are always named work-item counts, never byte sizes. Keep even very
+/// large counters as counts; the download stage has its own byte-size formatter elsewhere.
+fn preparation_detail(line: &str) -> String {
+    let Some((done, total)) = preparation_counters(line) else {
+        return line.to_owned();
+    };
+    let label = line.rsplit_once(':').map(|(label, _)| label.trim());
+    label.map_or_else(
+        || format!("{done} of {total}"),
+        |name| format!("{name}: {done} of {total}"),
+    )
 }
 
 /// One step of the setup, as the engine's loading screen takes it (`Loading::poll_setup`) but
@@ -152,7 +167,12 @@ fn advance(layout: &Layout) -> Snapshot {
         Stage::Unpacking => return Snapshot::unpacking(),
         Stage::Preparing(line) => {
             let progress = preparation_progress(&line);
-            return Snapshot::new("preparing", "Preparing Minecraft", line, progress);
+            return Snapshot::new(
+                "preparing",
+                "Preparing Minecraft",
+                preparation_detail(&line),
+                progress,
+            );
         }
         Stage::Java(done, total, _) => {
             let progress = if total > 0 {
@@ -270,4 +290,41 @@ pub extern "C" fn horizon_setup_retry() -> bool {
         _ => return false,
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{preparation_detail, preparation_progress};
+
+    #[test]
+    fn large_preparation_counters_remain_work_item_counts() {
+        assert_eq!(
+            preparation_detail("192732/283838"),
+            "192732 of 283838"
+        );
+    }
+
+    #[test]
+    fn preparation_named_counters_remain_counts() {
+        assert_eq!(
+            preparation_detail("Preparing blocks: 30/60"),
+            "Preparing blocks: 30 of 60"
+        );
+        assert_eq!(
+            preparation_detail("Control textures: 30/60"),
+            "Control textures: 30 of 60"
+        );
+    }
+
+    #[test]
+    fn preparation_counter_fraction_handles_named_and_file_forms() {
+        assert!(
+            (preparation_progress("Preparing blocks: 30/60") - 0.5).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (preparation_progress("30 of 60 files") - 0.5).abs() < f64::EPSILON
+        );
+        assert_eq!(preparation_progress("Starting Java"), -1.0);
+    }
 }
