@@ -850,7 +850,7 @@ fn preparation_progress(line: &str) -> f64 {
                 (2, "Downloading Minecraft", detail, if progress.bytes_total > 0 { progress.bytes as f64 / progress.bytes_total as f64 } else { -1.0 })
             }
             Step::Java(..) | Step::Unpacking => (3, "Preparing Minecraft", "Unpacking and arranging the game files.".to_owned(), -1.0),
-            Step::Preparing(line) => (3, "Preparing Minecraft", line.clone(), preparation_progress(line)),
+            Step::Preparing(line) => (3, "Preparing Minecraft", line.clone(), Self::preparation_progress(line)),
             Step::Failed(message) => (4, "Minecraft setup failed", message.clone(), -1.0),
             Step::SignInFailed(message) => (6, "Sign-in failed", message.clone(), -1.0),
             Step::Start => (7, "Set up Minecraft", "Choose how you want to continue.".to_owned(), -1.0),

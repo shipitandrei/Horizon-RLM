@@ -398,6 +398,9 @@ impl Pads {
             Input::Scroll(..) => {}
             #[cfg(target_os = "ios")]
             Input::Key(..) | Input::Text(..) => {}
+            // Handled in window_handler::idle before it reaches the pad.
+            #[cfg(target_os = "ios")]
+            Input::VirtualMouseToggle => {}
         }
     }
 
