@@ -840,6 +840,21 @@ fn preparation_progress(line: &str) -> f64 {
     #[cfg(all(target_os = "ios", feature = "amethyst-host"))]
     pub(super) fn update_native_setup(&self) {
         use std::ffi::CString;
+        // Prepared resources already in place and loading: the official files on the phone are
+        // still "Ready", which `step` reads as a preparing about to start, so Amethyst's
+        // preparation screen came up on every launch. Nothing is being set up: show nothing.
+        if self.failure.is_none()
+            && !self.setup.starting
+            && preparer::stage() == Stage::Idle
+            && !needs_preparation(&self.vanilla_root)
+        {
+            let empty = CString::default();
+            unsafe {
+                RLMLauncher_finishAmethystDownloadProgress();
+                RLMLauncher_updateAmethystSetup(0, empty.as_ptr(), empty.as_ptr(), -1.0, 0, 0);
+            }
+            return;
+        }
         let current = step(&self.setup, self.failure.as_deref().unwrap_or(""));
         let (native_state, native_title, native_detail, native_progress) = match &current {
             Step::CheckingFiles => (1, "Checking game files", "Checking the installed game data.".to_owned(), -1.0),

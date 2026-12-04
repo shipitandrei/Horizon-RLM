@@ -6,6 +6,8 @@ mod app;
 mod built_mods;
 #[cfg(target_os = "ios")]
 mod dns;
+#[cfg(all(target_os = "ios", feature = "amethyst-host"))]
+mod setup;
 
 /// Start Horizon's UIKit event loop. This owns `UIApplicationMain`; the app's
 /// configured AppDelegate and SceneDelegate remain the host application's.

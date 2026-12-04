@@ -23,7 +23,7 @@ static GAME_LAUNCH_PROXY: OnceLock<EventLoopProxy<()>> = OnceLock::new();
 /// Called by Amethyst when the player taps Play. It only queues work; all game and UIKit
 /// operations still happen on winit's main-thread event loop.
 #[cfg(feature = "amethyst-host")]
-fn looks_like_zip(path: &Path) -> bool {
+pub(crate) fn looks_like_zip(path: &Path) -> bool {
     use std::io::Read;
     let Ok(metadata) = std::fs::metadata(path) else { return false };
     if metadata.len() < 22 { return false; }
@@ -272,6 +272,9 @@ pub fn main() {
     eprintln!("[BOOT] Directories ready; stderr log: {}/logs/stderr.log", home.display());
     capture_stderr(&home);
     let (args, env) = command_line(&private);
+    // Amethyst downloads and prepares the game before it asks the engine to start (setup.rs).
+    #[cfg(feature = "amethyst-host")]
+    crate::setup::configure(&private, &args);
     let ram_limit = ram_limit_mb();
     // SAFETY: no other thread of this program runs yet; the game reads these from its threads
     // afterwards.

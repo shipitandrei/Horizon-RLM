@@ -535,7 +535,7 @@ impl super::Game<'_> {
                 continue;
             }
             let (sound, finished) = t.slide.update_now(|fully| {
-                t.wanted && (t.hint != Hint::SocialInteractions || social_hint_progress(fully).0)
+                t.wanted && tutorial_hint_visible(t.hint, fully)
             });
             if let Some(show) = sound {
                 let event = if show { "ui.toast.in" } else { "ui.toast.out" };
@@ -543,6 +543,12 @@ impl super::Game<'_> {
                     .play(&format!("minecraft:{event}"), None, 1.0, 1.0);
             }
             if finished {
+                // The craft-planks hint is useful once, but must not pin itself
+                // on screen forever when the tutorial step cannot advance.
+                // Keep it dismissed until the tutorial moves to another step.
+                if t.hint == Hint::CraftPlanks {
+                    self.tutorial.cancelled_hint = Some(t.hint);
+                }
                 self.tutorial_toasts.remove(i);
                 continue;
             }
@@ -623,11 +629,20 @@ impl super::Game<'_> {
     }
 }
 
-/// TutorialToast.update uses the time fully visible (not the slide-in time),
-/// and hides only after 8000 ms. Its timed bar does not use progress smoothing.
+/// Tutorial hints with a finite lifetime count only time spent fully visible.
+/// The craft-planks hint is dismissed after eight seconds rather than pinning
+/// itself on screen indefinitely if its tutorial step cannot advance.
+fn tutorial_hint_visible(hint: Hint, fully_visible_ms: i64) -> bool {
+    match hint {
+        Hint::SocialInteractions | Hint::CraftPlanks => fully_visible_ms <= 8000,
+        _ => true,
+    }
+}
+
+/// The social hint's timed bar uses the same eight-second fully-visible window.
 fn social_hint_progress(fully_visible_ms: i64) -> (bool, f32) {
     (
-        fully_visible_ms <= 8000,
+        tutorial_hint_visible(Hint::SocialInteractions, fully_visible_ms),
         (fully_visible_ms as f32 / 8000.0).min(1.0),
     )
 }
@@ -635,6 +650,15 @@ fn social_hint_progress(fully_visible_ms: i64) -> (bool, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn craft_planks_hint_hides_after_eight_seconds() {
+        assert!(tutorial_hint_visible(Hint::CraftPlanks, 0));
+        assert!(tutorial_hint_visible(Hint::CraftPlanks, 8000));
+        assert!(!tutorial_hint_visible(Hint::CraftPlanks, 8001));
+        // Other tutorial hints retain their existing progression-driven lifetime.
+        assert!(tutorial_hint_visible(Hint::FindTree, 60_000));
+    }
 
     #[test]
     fn social_hint_fills_for_eight_seconds_before_hiding() {
