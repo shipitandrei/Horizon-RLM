@@ -139,6 +139,17 @@ fn address(built_with: Option<&'static str>) -> Option<&'static str> {
 
 /// The release tag a build of `edition` at `version` is made at (`v1.1.0-shared-worlds`).
 pub fn tag(edition: Edition, version: &str) -> String {
+    // RLMLauncher's Info.plist currently declares 1.0, while the build service keys builds by
+    // three-component release tags (v1.0.0). Normalize short numeric bundle versions so the
+    // app's own version is still the build identity; don't substitute a different engine release.
+    let parts: Vec<_> = version.split('.').collect();
+    let version = if (1..=2).contains(&parts.len())
+        && parts.iter().all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+    {
+        format!("{}{}", version, ".0".repeat(3 - parts.len()))
+    } else {
+        version.to_owned()
+    };
     format!("v{version}{}", edition.tag_suffix())
 }
 
@@ -360,7 +371,10 @@ mod tests {
     #[test]
     fn a_build_is_asked_for_at_its_editions_tag() {
         assert_eq!(tag(Edition::Standard, "1.1.0"), "v1.1.0");
+        assert_eq!(tag(Edition::Standard, "1.0"), "v1.0.0");
+        assert_eq!(tag(Edition::Standard, "1"), "v1.0.0");
         assert_eq!(tag(Edition::SharedWorlds, "1.1.0"), "v1.1.0-shared-worlds");
+        assert_eq!(tag(Edition::SharedWorlds, "1.0"), "v1.0.0-shared-worlds");
         let body = request("v1.1.0", &["zoom@1.0.0".into()], &"a".repeat(32));
         let read: serde_json::Value = serde_json::from_str(&body).unwrap();
         assert_eq!(read["tag"], "v1.1.0");
