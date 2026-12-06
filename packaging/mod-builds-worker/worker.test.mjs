@@ -180,7 +180,7 @@ test("polls runs and artifacts only in RLMLauncher, then redirects to GitHub's a
   const done = github({ artifacts: [
     { id: 41, name: `mod-build-${key}`, expired: true, created_at: "2026-11-01T00:00:00Z" },
     { id: 42, name: `mod-build-${key}`, expired: false, created_at: "2026-11-24T11:58:00Z", size_in_bytes: 123456, expires_at: "2026-12-01T11:58:00Z", workflow_run: { id: 99, head_branch: BUILD_REF, head_repository_id: 7, repository_id: 7 } },
-  ], runDetails: { 99: { display_title: `mod-build ${key}`, path: `.github/workflows/${WORKFLOW}@refs/heads/${BUILD_REF}`, event: "workflow_dispatch", status: "completed", conclusion: "success", head_branch: BUILD_REF } } });
+  ], runDetails: { 99: { display_title: `mod-build ${key}`, path: `.github/workflows/${WORKFLOW}`, event: "workflow_dispatch", status: "completed", conclusion: "success", head_branch: BUILD_REF } } });
   const ready = await handle(asking(), env(), done.fetcher, NOW);
   assert.deepEqual(await ready.json(), { key, state: "ready", size: 123456, expires: "2026-12-01T11:58:00Z" });
   const link = await handle(get(`/v1/build/${key}/ipa`), env(), done.fetcher, NOW);

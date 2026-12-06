@@ -137,7 +137,10 @@ async function artifact(api, key, buildRef) {
     const response = await api(`/actions/runs/${candidate.workflow_run.id}`);
     if (!response.ok) continue;
     const run = await response.json();
-    if (run.display_title === `mod-build ${key}` && run.path?.startsWith(`.github/workflows/${WORKFLOW}@`) &&
+    // GitHub's workflow-run API returns the plain workflow path (without @refs/...)
+    // on real runs. Accept the ref-suffixed form too for older API representations.
+    const workflowPath = run.path?.split("@", 1)[0];
+    if (run.display_title === `mod-build ${key}` && workflowPath === `.github/workflows/${WORKFLOW}` &&
         run.event === "workflow_dispatch" && run.status === "completed" &&
         run.conclusion === "success" && run.head_branch === buildRef) {
       return candidate;
