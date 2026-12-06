@@ -1,4 +1,4 @@
-//! Horizon PE's mod builds, the app's side (game/pocket/native_builds_ios.rs draws and follows
+//! RLMLauncher mod builds, the app's side (game/pocket/native_builds_ios.rs draws and follows
 //! them): what is asked of the mod builds service (packaging/mod-builds-worker) and what it
 //! answers.
 //!
@@ -19,6 +19,17 @@ const BUILT_WITH: Option<&str> = option_env!("HORIZON_MOD_BUILDS_URL");
 /// workflow found them when the app was built (packaging/ios/catalog-buildable.json): each
 /// compiled against this source's mod API.
 const BUILDABLE: &str = include_str!("../../../packaging/ios/catalog-buildable.json");
+
+/// The catalogue source for this build. RLMLauncher sets these to its exact Horizon checkout;
+/// other release builds fall back to the repository that publishes their releases.
+const CATALOG_REPOSITORY: &str = match option_env!("HORIZON_IOS_REPO") {
+    Some(repository) => repository,
+    None => crate::ios_releases::REPOSITORY,
+};
+const CATALOG_BRANCH: &str = match option_env!("HORIZON_IOS_BRANCH") {
+    Some(branch) => branch,
+    None => "main",
+};
 
 /// The ids of the list `text` for the engine `engine`; None when it is not a list or is another
 /// engine's.
@@ -47,8 +58,9 @@ pub fn buildable() -> &'static std::collections::BTreeSet<String> {
     LIST.get_or_init(|| {
         let (engine, built_with) = buildable_in(BUILDABLE, None).unwrap_or_default();
         let url = format!(
-            "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-buildable.json",
-            crate::ios_releases::REPOSITORY
+            "https://raw.githubusercontent.com/{}/{}/packaging/ios/catalog-buildable.json",
+            CATALOG_REPOSITORY,
+            CATALOG_BRANCH
         );
         fetched(&url)
             .and_then(|text| buildable_in(&text, Some(&engine)))
@@ -89,8 +101,9 @@ pub fn runnable_content() -> Option<&'static std::collections::BTreeSet<String>>
         std::sync::OnceLock::new();
     LIST.get_or_init(|| {
         let url = format!(
-            "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-content.json",
-            crate::ios_releases::REPOSITORY
+            "https://raw.githubusercontent.com/{}/{}/packaging/ios/catalog-content.json",
+            CATALOG_REPOSITORY,
+            CATALOG_BRANCH
         );
         fetched(&url)
             .and_then(|text| content_in(&text))
@@ -297,11 +310,11 @@ impl Pending {
     }
 }
 
-/// How long a build usually takes, in minutes. The mod builder compiles the mods and links the
-/// program against the release's compiled game (.github/workflows/mod-builder.yml); a build
-/// used to compile the whole game, 30 to 60 minutes. The Mods page says it and so do a
-/// release's notes (whats_new.rs), which a test there keeps in step with this.
-pub const USUAL_MINUTES: u32 = 5;
+/// How long a build usually takes, in minutes. The RLMLauncher workflow compiles Horizon for iOS
+/// and packages the Amethyst app for each new mod set; recent full CI builds take about 40 minutes.
+/// An identical completed build is reused immediately. The Mods page and release notes use this
+/// estimate, and tests keep their wording in step with it.
+pub const USUAL_MINUTES: u32 = 40;
 
 /// What the Mods page says while a build waits its turn, `minutes` after it was asked for.
 /// GitHub lends a few machines at a time, so a build waits while other players' are made: said
@@ -562,12 +575,9 @@ mod tests {
     #[test]
     fn the_mods_page_says_how_long_a_build_takes_now() {
         let line = building_line(3);
-        assert_eq!(line, "Building: 3 min so far, usually about 5.");
+        assert_eq!(line, "Building: 3 min so far, usually about 40.");
         let note = build_note();
-        assert!(note.contains("about 5 minutes, longer when"), "{note}");
+        assert!(note.contains("about 40 minutes, longer when"), "{note}");
         assert!(note.contains("or no time if someone built"));
-        // The whole game's compile is no longer what a player waits for.
-        assert!(!note.contains("30 to 60"), "{note}");
-        assert!(!line.contains("30 to 60"), "{line}");
     }
 }

@@ -82,7 +82,7 @@ const NOTES: &[Notes] = &[
         // Nothing changed about the controls: 1.1.1's part below says how they are played.
         controls: &[],
         new: &[
-            "A build with your mods now takes about 5 minutes, not 30 to 60.",
+            "A build with your mods now takes about 40 minutes.",
             "While you wait, the Mods page says how many builds are ahead of yours.",
             "A build you no longer want can be stopped from the Mods page.",
             "The Catalog says Installed for a mod already built into your app.",

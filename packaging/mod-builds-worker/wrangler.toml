@@ -1,22 +1,31 @@
-# Horizon PE's mod builds (worker.js). Setting it up: README.md beside this file.
+# RLMLauncher mod builds Worker (worker.js). The deployed name is retained to preserve its URL.
+# Setup instructions: README.md beside this file.
 name = "horizon-pe-mod-builds"
 main = "worker.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2026-12-06"
 workers_dev = true
 
 [vars]
-# The repository whose `mod-build` workflow builds the app: this one, or your fork.
-REPO = "shopifygav222/horizon-pocket-edition-ios"
-# How many builds one device may start in a day, how many everyone may, and how many mods a build
-# takes. A build a player asks for that exists already is found, not started, and counts for nothing.
+# Horizon repository and branch that supply the mod catalogue.
+REPO = "shipitandrei/Horizon-RLM"
+CATALOG_REF = "integration/amethyst-hosted-ios"
+# Repository and branch that own the RLMLauncher app build workflow.
+BUILD_REPO = "shipitandrei/RLMLauncher"
+BUILD_REF = "integration/native-horizon-shell"
+# How many new builds one device may start per UTC day, the global daily limit, and maximum mods.
+# Existing or concurrent requests for the same build key are deduplicated and do not count again.
 PER_DEVICE_PER_DAY = "6"
 PER_DAY = "300"
 MAX_MODS = "24"
 
-# The counters (they expire by themselves). No id: Cloudflare creates the store on the first
-# deploy, from the Deploy button and from `npx wrangler deploy` alike.
-[[kv_namespaces]]
-binding = "LIMITS"
+# Durable Object serializes build reservations and enforces daily limits atomically.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "BuildRateLimiter"
 
-# The token is a secret, never in this file: the Deploy button asks for it (.dev.vars.example),
-# and from a computer it is `npx wrangler secret put GITHUB_TOKEN`.
+[exports.BuildRateLimiter]
+type = "durable-object"
+storage = "sqlite"
+
+# GITHUB_TOKEN is a secret, never a [vars] entry: configure it in Cloudflare or run
+# `npx wrangler secret put GITHUB_TOKEN` after the first deploy.

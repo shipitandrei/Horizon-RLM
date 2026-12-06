@@ -1,8 +1,8 @@
 {
-  "name": "horizon-pe-mod-builds",
+  "name": "rlmlauncher-mod-builds",
   "private": true,
   "type": "module",
-  "description": "Horizon PE's mod builds: starts and finds the app's builds with catalog mods (a Cloudflare Worker)",
+  "description": "RLMLauncher mod-build service: validates catalog mods, dispatches app builds, and serves verified IPA artifacts",
   "scripts": {
     "test": "node --test worker.test.mjs",
     "deploy": "npx wrangler deploy"
@@ -12,8 +12,8 @@
       "GITHUB_TOKEN": {
         "description": "The GitHub token you made in step 1 (it starts with `github_pat_`). It can start builds in your repository and nothing else."
       },
-      "LIMITS": {
-        "description": "Counters for the daily limits. Leave it as it is: Cloudflare creates it."
+      "RATE_LIMITER": {
+        "description": "SQLite Durable Object for atomic daily limits, duplicate-build protection, cancellation, and retry state. Wrangler provisions it on first deploy."
       }
     }
   }
