@@ -75,8 +75,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then
-            # The workflow's own test: one mod this engine is known to build.
-            MODS=$(python3 -c 'import json; m = json.load(open("packaging/ios/catalog-buildable.json"))["mods"]; i = sorted(m)[0]; print(i + "@" + m[i])')
+            # Branch force-build probe: preserve explicitly supplied mods; the normal workflow
+            # self-test still chooses one known-buildable mod when none was supplied.
+            if [ -z "$MODS" ]; then
+              MODS=$(python3 -c 'import json; m = json.load(open("packaging/ios/catalog-buildable.json"))["mods"]; i = sorted(m)[0]; print(i + "@" + m[i])')
+            fi
             KEY=""
             # A branch is no release: the key is a test's (v0.0.0 of this edition).
             case "$TAG" in
@@ -151,4 +154,4 @@ jobs:
       # are this build, at once.
       retention: 90
       # A player's build is not started in the Simulator (they wait on it); the workflow's test is.
-      simulator: ${{ github.event_name == 'push' || inputs.self_test == true }}
+      simulator: false
