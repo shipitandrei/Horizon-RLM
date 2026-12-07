@@ -1301,6 +1301,10 @@ impl Game<'_> {
                 .raw
                 .get(horizon_client::lan::ACCEPT_OLDER_CLIENTS)
                 .is_some_and(|v| v.trim().eq_ignore_ascii_case("true")),
+            accept_java_1_21_11: props
+                .raw
+                .get(horizon_client::lan::ACCEPT_JAVA_1_21_11)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("true")),
             older_clients_play: false,
             lod_distance: horizon_client::lod_net::distance_property(
                 props.raw.get(horizon_client::lod_net::PROPERTY),

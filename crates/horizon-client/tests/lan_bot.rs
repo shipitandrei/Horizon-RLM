@@ -2232,8 +2232,7 @@ fn a_1_21_11_client_can_join_move_and_place_blocks() {
     );
     const OLD: ServerVersion = ServerVersion::V1_21_11;
     let net = NetConfig {
-        accept_older_clients: true,
-        older_clients_play: true,
+        accept_java_1_21_11: true,
         ..NetConfig::loopback(0, "Test - World".into(), 8)
     };
     let mut play = server_with(&resources, net);

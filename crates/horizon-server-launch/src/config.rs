@@ -132,7 +132,7 @@ enabled = true               # false pauses it and keeps the webhook
 "##;
 
 /// Each typed setting: its section, its name, and the vanilla key it writes.
-pub const TYPED: [(&str, &str, &str); 21] = [
+pub const TYPED: [(&str, &str, &str); 22] = [
     ("server", "motd", "motd"),
     ("server", "port", "server-port"),
     ("server", "bind", "server-ip"),
@@ -172,6 +172,11 @@ pub const TYPED: [(&str, &str, &str); 21] = [
         "server",
         "accept_older_clients",
         "horizon-accept-older-clients",
+    ),
+    (
+        "server",
+        "accept_java_1_21_11",
+        "horizon-accept-java-1-21-11",
     ),
     ("world", "name", "level-name"),
     ("world", "seed", "level-seed"),
@@ -1250,6 +1255,7 @@ mod tests {
                 let vanilla_like = match key.as_str() {
                     "horizon-admin-feedback-to-ops" => "true",
                     "horizon-accept-older-clients" => "false",
+                    "horizon-accept-java-1-21-11" => "false",
                     "horizon-max-viewed-loaded-chunks" => "2048",
                     "horizon-max-viewed-ticking-chunks" => "441",
                     "horizon-max-viewed-loaded-chunks-per-level" => "16384",

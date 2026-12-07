@@ -235,6 +235,8 @@ pub const HORIZON_CLIENTS_ONLY_REASON: &str =
 /// The server.properties key (server.toml's `server.accept_older_clients`) that lets supported older
 /// Java clients join (off unless "true").
 pub const ACCEPT_OLDER_CLIENTS: &str = "horizon-accept-older-clients";
+/// Experimental server.properties key for Java 1.21.11 (protocol 774) only.
+pub const ACCEPT_JAVA_1_21_11: &str = "horizon-accept-java-1-21-11";
 /// What a recognized older client is told when older-client gameplay is not enabled.
 pub const OLDER_CLIENTS_UNFINISHED: &str =
     "This server recognizes your client version, but older-client gameplay is not enabled yet";
@@ -305,9 +307,11 @@ pub struct NetConfig {
     /// `horizon-accept-older-clients` (off): supported older Java clients may join with packets translated
     /// by horizon_protocol::adapter::ClientSession. Off, they are turned away as vanilla turns them away.
     pub accept_older_clients: bool,
-    /// Lets an accepted older client enter play after configuration. Test-only until a protocol's
-    /// end-to-end gameplay compatibility is verified and selectively exposed; production configs leave
-    /// this false. When false, the client is told [`OLDER_CLIENTS_UNFINISHED`] before registry data or play.
+    /// Experimental protocol-774 admission and gameplay gate; disabled by default.
+    pub accept_java_1_21_11: bool,
+    /// Test-only override for broad older-client gameplay tests. Production uses the selective
+    /// `accept_java_1_21_11` gate instead. When false, other older clients are told
+    /// [`OLDER_CLIENTS_UNFINISHED`] before registry data or play.
     pub older_clients_play: bool,
     /// `horizon-lod-distance` (Horizon's own server.properties key, 64): how
     /// far, in chunks, the server samples far terrain for Horizon clients
@@ -358,6 +362,7 @@ impl NetConfig {
             server_links: Vec::new(),
             horizon_clients_only: false,
             accept_older_clients: false,
+            accept_java_1_21_11: false,
             older_clients_play: false,
             lod_distance: crate::lod_net::DEFAULT_DISTANCE,
             levels: crate::chunk::LevelShapes::VANILLA,

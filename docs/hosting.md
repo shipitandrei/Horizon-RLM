@@ -224,9 +224,14 @@ the blocks, items, entities, particles and sounds in them both ways, with no pro
 26.2 lacks is shown as the nearest thing 26.2 has (a poplar log as a birch log, a wool slab as a stone slab), and
 what has no such thing (a cushion) isn't shown. The server list shows the server as joinable for 26.2.
 
-This is work in progress (#10404): the packets whose layout changed between 26.2 and 26.3 aren't translated yet,
-so for now a 26.2 player gets through the login and is then told that 26.2 can't be translated yet, before the
-server sends anything it would misread. 26.3 clients are served exactly as before, whatever the setting.
+The 26.2 path is still gated because its changed packet layouts are not yet verified end to end.
+
+For Java 1.21.11 specifically (protocol 774), use the separate experimental `accept_java_1_21_11 = true`
+setting. It admits only protocol 774 and enables its existing translation path; it does not enable other older
+releases. The corresponding `server.properties` key is `horizon-accept-java-1-21-11`. It is off by default.
+This is an opt-in compatibility experiment, not a claim of verified vanilla-client interoperability: test with a
+real Java 1.21.11 client before relying on it. `accept_older_clients` remains off unless you deliberately want
+the broader older-client admission behavior.
 
 ### Seeing further: `max_view_distance`
 
