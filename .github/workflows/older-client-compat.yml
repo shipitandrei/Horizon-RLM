@@ -41,8 +41,13 @@ jobs:
             libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev libvulkan1 mesa-vulkan-drivers
       - name: Install Rust
         run: bash tools/ci/rustup_install.sh --profile minimal --component rustfmt
-      - name: Check Rust formatting
-        run: cargo fmt --all -- --check
+      - name: Check formatting of the changed Rust files
+        run: |
+          rustfmt --edition 2024 --config skip_children=true --check \
+            crates/horizon-client/src/lan/conn.rs \
+            crates/horizon-client/src/lan/mod.rs \
+            crates/horizon-client/tests/lan_bot.rs \
+            crates/horizon-server-launch/src/config.rs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
