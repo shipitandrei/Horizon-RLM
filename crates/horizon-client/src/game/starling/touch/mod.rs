@@ -44,6 +44,16 @@ const SPLIT_BUZZ: u32 = 15;
 /// The layout's file, beside options.txt.
 pub(super) const LAYOUT_FILE: &str = "touch-layout.json";
 
+#[cfg(target_os = "android")]
+fn platform_ime_height() -> u32 {
+    crate::android::ime_height()
+}
+
+#[cfg(target_os = "ios")]
+fn platform_ime_height() -> u32 {
+    crate::ios::ime_height()
+}
+
 /// A button of the player's own on the touch controls, as it is drawn.
 #[derive(Clone, Debug)]
 pub(super) struct ModFace {
@@ -1101,7 +1111,7 @@ impl Game<'_> {
         }
         #[cfg(any(target_os = "android", target_os = "ios"))]
         if self.touch.keyboard {
-            if crate::android::ime_height() > 0 {
+            if platform_ime_height() > 0 {
                 self.touch.ime_seen = true;
             } else if self.touch.ime_seen {
                 // Put away with the back key: a tap on the field brings it back.
@@ -1881,7 +1891,7 @@ impl Game<'_> {
     fn keyboard_height(&self) -> u32 {
         #[cfg(any(target_os = "android", target_os = "ios"))]
         if self.touch.keyboard {
-            return crate::android::ime_height();
+            return platform_ime_height();
         }
         0
     }
