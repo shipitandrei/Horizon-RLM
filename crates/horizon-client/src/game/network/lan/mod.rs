@@ -1779,7 +1779,12 @@ impl Game<'_> {
     }
 
     /// New command access and game mode forcing settings of the open world.
-    pub(super) fn lan_apply_settings(&mut self, guest_commands: bool, force: bool, accept_java_1_21_11: bool) {
+    pub(super) fn lan_apply_settings(
+        &mut self,
+        guest_commands: bool,
+        force: bool,
+        accept_java_1_21_11: bool,
+    ) {
         if let Some(server) = &self.integrated {
             server.call(move |g| g.lan_apply_settings(guest_commands, force, accept_java_1_21_11));
             return;
@@ -1789,7 +1794,10 @@ impl Game<'_> {
         let effective = guest_commands && (!self.serving() || self.allow_commands());
         if let Some(host) = self.lan.as_mut() {
             host.settings.guest_commands = guest_commands;
-            host.hub.lan.shared.set_accept_java_1_21_11(accept_java_1_21_11);
+            host.hub
+                .lan
+                .shared
+                .set_accept_java_1_21_11(accept_java_1_21_11);
             host.hub.config.guest_commands = effective;
         }
         self.set_force_game_mode(force);

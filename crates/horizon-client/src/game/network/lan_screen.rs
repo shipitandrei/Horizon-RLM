@@ -284,7 +284,11 @@ impl WorldOptions {
             ),
             Button::Java1211 => Text::literal(format!(
                 "Java 1.21.11 compatibility: {}",
-                if self.accept_java_1_21_11 { "On" } else { "Off" }
+                if self.accept_java_1_21_11 {
+                    "On"
+                } else {
+                    "Off"
+                }
             )),
             Button::Apply => Text::translate("menu.multiplayerOptions.applyChanges", &[]),
             Button::Cancel => Text::translate("gui.cancel", &[]),
@@ -364,11 +368,19 @@ impl WorldOptions {
             Button::Java1211 => cycle(
                 format!(
                     "Java 1.21.11 compatibility: {}",
-                    if self.accept_java_1_21_11 { "On" } else { "Off" }
+                    if self.accept_java_1_21_11 {
+                    "On"
+                } else {
+                    "Off"
+                }
                 ),
                 format!(
                     "Java 1.21.11 compatibility: {}",
-                    if !self.accept_java_1_21_11 { "On" } else { "Off" }
+                    if !self.accept_java_1_21_11 {
+                        "On"
+                    } else {
+                        "Off"
+                    }
                 ),
             ),
             Button::Lock => {

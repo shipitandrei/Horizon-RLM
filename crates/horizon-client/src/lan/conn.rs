@@ -824,8 +824,7 @@ fn older_client(
     use horizon_protocol::adapter::ServerVersion;
     let version = ServerVersion::from_protocol(protocol)?;
     ((shared.config.accept_older_clients
-        || (protocol == ServerVersion::V1_21_11.protocol()
-            && shared.accepts_java_1_21_11()))
+        || (protocol == ServerVersion::V1_21_11.protocol() && shared.accepts_java_1_21_11()))
         && version.at_most(ServerVersion::V26_2)
         && !version.at_most(ServerVersion::V1_20_3))
     .then_some(version)
