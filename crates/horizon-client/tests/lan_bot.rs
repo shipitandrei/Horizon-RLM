@@ -2310,10 +2310,12 @@ fn a_1_21_11_client_can_join_move_and_place_blocks() {
                 C::BlockUpdate(u) => placed = Some(Some((u.pos, u.state))),
                 C::BlockChangedAck(a) if a.sequence == 77 => {
                     // Exercise 1.21.11 serverbound digging, inventory-click and entity-interaction packets.
-                    let action_id = OLD.serverbound_id(
-                        horizon_protocol::State::Play,
-                        horizon_protocol::ids::play::serverbound::PLAYER_ACTION,
-                    ).unwrap();
+                    let action_id = OLD
+                        .serverbound_id(
+                            horizon_protocol::State::Play,
+                            horizon_protocol::ids::play::serverbound::PLAYER_ACTION,
+                        )
+                        .unwrap();
                     for (action, sequence) in [(0, 78), (2, 79)] {
                         let mut w = horizon_protocol::buf::Writer::new();
                         w.varint(action);
@@ -2323,34 +2325,58 @@ fn a_1_21_11_client_can_join_move_and_place_blocks() {
                         bot.send_raw(action_id, &w.data);
                     }
                     let click = S::ContainerClick(play::ContainerClick {
-                        container: 0, state: 0, slot: 36, button: 0, input: 0,
-                        changed: Vec::new(), carried: None,
-                    }).encode();
+                        container: 0,
+                        state: 0,
+                        slot: 36,
+                        button: 0,
+                        input: 0,
+                        changed: Vec::new(),
+                        carried: None,
+                    })
+                    .encode();
                     let mut click_reader = horizon_protocol::buf::Reader::new(&click);
                     let click_id = click_reader.varint().unwrap();
-                    let old_click_id = OLD.serverbound_id(horizon_protocol::State::Play, click_id).unwrap();
+                    let old_click_id = OLD
+                        .serverbound_id(horizon_protocol::State::Play, click_id)
+                        .unwrap();
                     bot.send_raw(old_click_id, click_reader.rest());
 
-                    let interact_id = OLD.serverbound_id(
-                        horizon_protocol::State::Play,
-                        horizon_protocol::ids::play::serverbound::INTERACT,
-                    ).unwrap();
+                    let interact_id = OLD
+                        .serverbound_id(
+                            horizon_protocol::State::Play,
+                            horizon_protocol::ids::play::serverbound::INTERACT,
+                        )
+                        .unwrap();
                     // INTERACT_AT: entity, action 2, hit vector, hand, sneaking.
                     let mut interact = horizon_protocol::buf::Writer::new();
-                    interact.varint(1); interact.varint(2);
-                    interact.f32(0.5); interact.f32(1.0); interact.f32(0.5);
-                    interact.varint(0); interact.bool(false);
+                    interact.varint(1);
+                    interact.varint(2);
+                    interact.f32(0.5);
+                    interact.f32(1.0);
+                    interact.f32(0.5);
+                    interact.varint(0);
+                    interact.bool(false);
                     bot.send_raw(interact_id, &interact.data);
                     // ATTACK: action 1 under the same 1.21.11 INTERACT packet ID.
                     let mut attack = horizon_protocol::buf::Writer::new();
-                    attack.varint(1); attack.varint(1); attack.bool(false);
+                    attack.varint(1);
+                    attack.varint(1);
+                    attack.bool(false);
                     bot.send_raw(interact_id, &attack.data);
 
                     // Final block-use packet is a processing barrier for the preceding packets.
-                    bot.send(S::UseItemOn(play::UseItemOn {
-                        hand: 0, pos: [12, MIN_Y + 4, 12], face: 1,
-                        cursor: [0.5, 1.0, 0.5], inside: false, world_border: false, sequence: 80,
-                    }).encode());
+                    bot.send(
+                        S::UseItemOn(play::UseItemOn {
+                            hand: 0,
+                            pos: [12, MIN_Y + 4, 12],
+                            face: 1,
+                            cursor: [0.5, 1.0, 0.5],
+                            inside: false,
+                            world_border: false,
+                            sequence: 80,
+                        })
+                        .encode(),
+                    );
                 }
                 C::BlockChangedAck(a) if a.sequence == 80 => break,
                 _ => {}
@@ -2369,7 +2395,9 @@ fn a_1_21_11_client_can_join_move_and_place_blocks() {
     use horizon_client::{containers::BlockEntity, lan::menu::Slots};
     let chest_pos = (12, MIN_Y + 4, 12);
     let chest_items = vec![None; 27];
-    play.world.block_entities.insert(chest_pos, BlockEntity::Chest(chest_items.clone()));
+    play.world
+        .block_entities
+        .insert(chest_pos, BlockEntity::Chest(chest_items.clone()));
     let conn = play.hub.guests[0].conn;
     play.hub.open_container(
         conn,
@@ -2386,42 +2414,91 @@ fn a_1_21_11_client_can_join_move_and_place_blocks() {
         let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline {
             if let C::ContainerSetContent(p) = bot.recv_play()? {
-                if p.container == window { state = Some(p.state); break; }
+                if p.container == window {
+                    state = Some(p.state);
+                    break;
+                }
             }
         }
-        let state = state.ok_or_else(|| "1.21.11 client never received the chest contents".to_string())?;
+        let state =
+            state.ok_or_else(|| "1.21.11 client never received the chest contents".to_string())?;
         let click = S::ContainerClick(play::ContainerClick {
-            container: window, state, slot: 1, button: 0, input: 0,
-            changed: Vec::new(), carried: None,
-        }).encode();
+            container: window,
+            state,
+            slot: 1,
+            button: 0,
+            input: 0,
+            changed: Vec::new(),
+            carried: None,
+        })
+        .encode();
         let mut reader = horizon_protocol::buf::Reader::new(&click);
         let id = reader.varint().unwrap();
-        let old_id = OLD.serverbound_id(horizon_protocol::State::Play, id).unwrap();
+        let old_id = OLD
+            .serverbound_id(horizon_protocol::State::Play, id)
+            .unwrap();
         bot.send_raw(old_id, reader.rest());
-        bot.send(S::UseItemOn(play::UseItemOn {
-            hand: 0, pos: [12, MIN_Y + 4, 12], face: 1,
-            cursor: [0.5, 1.0, 0.5], inside: false, world_border: false, sequence: 81,
-        }).encode());
+        bot.send(
+            S::UseItemOn(play::UseItemOn {
+                hand: 0,
+                pos: [12, MIN_Y + 4, 12],
+                face: 1,
+                cursor: [0.5, 1.0, 0.5],
+                inside: false,
+                world_border: false,
+                sequence: 81,
+            })
+            .encode(),
+        );
         loop {
             if let C::BlockChangedAck(a) = bot.recv_play()? {
-                if a.sequence == 81 { return Ok((true, bot)); }
+                if a.sequence == 81 {
+                    return Ok((true, bot));
+                }
             }
         }
     });
-    assert!(window_clicked, "the container click barrier did not complete");
-    assert!(play.packets.iter().any(|p| matches!(p, S::ContainerClick(c) if c.container == window && c.slot == 1)),
-        "the chest-container click did not reach the host");
-    let broken: Vec<i32> = play.packets.iter().filter_map(|p| match p {
-        S::PlayerAction(a) if a.pos == [9, MIN_Y + 5, 9] => Some(a.action),
-        _ => None,
-    }).collect();
-    assert_eq!(broken, [0, 3], "1.21.11 start/stop digging actions must be remapped");
-    assert!(play.packets.iter().any(|p| matches!(p, S::ContainerClick(c) if c.container == 0 && c.slot == 36)),
-        "the player-inventory click did not reach the host");
-    assert!(play.packets.iter().any(|p| matches!(p, S::Interact(i) if i.id == 1)),
-        "the 1.21.11 INTERACT_AT packet did not reach the host");
-    assert!(play.packets.iter().any(|p| matches!(p, S::Attack(a) if a.id == 1)),
-        "the 1.21.11 INTERACT action 1 was not translated to ATTACK");
+    assert!(
+        window_clicked,
+        "the container click barrier did not complete"
+    );
+    assert!(
+        play.packets
+            .iter()
+            .any(|p| matches!(p, S::ContainerClick(c) if c.container == window && c.slot == 1)),
+        "the chest-container click did not reach the host"
+    );
+    let broken: Vec<i32> = play
+        .packets
+        .iter()
+        .filter_map(|p| match p {
+            S::PlayerAction(a) if a.pos == [9, MIN_Y + 5, 9] => Some(a.action),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        broken,
+        [0, 3],
+        "1.21.11 start/stop digging actions must be remapped"
+    );
+    assert!(
+        play.packets
+            .iter()
+            .any(|p| matches!(p, S::ContainerClick(c) if c.container == 0 && c.slot == 36)),
+        "the player-inventory click did not reach the host"
+    );
+    assert!(
+        play.packets
+            .iter()
+            .any(|p| matches!(p, S::Interact(i) if i.id == 1)),
+        "the 1.21.11 INTERACT_AT packet did not reach the host"
+    );
+    assert!(
+        play.packets
+            .iter()
+            .any(|p| matches!(p, S::Attack(a) if a.id == 1)),
+        "the 1.21.11 INTERACT action 1 was not translated to ATTACK"
+    );
 }
 
 /// The serverbound packets whose layout 26.3 changed reach the game from a 26.2 client as 26.3's: its
