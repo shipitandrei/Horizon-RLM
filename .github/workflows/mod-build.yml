@@ -156,7 +156,7 @@ jobs:
   build:
     name: Build the app
     needs: check
-    if: ${{ needs.check.outputs.done != 'true' }}
+    if: false # temporary: rerun only the independent Voice Chat engine compile
     uses: ./.github/workflows/ios.yml
     permissions:
       contents: read
