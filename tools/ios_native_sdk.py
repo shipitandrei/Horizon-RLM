@@ -383,6 +383,33 @@ def content(index: Path, report: Path) -> None:
     print(f"{runs} of {len(rows)} content mods are content alone")
 
 
+def patch_ios_compat(mod_id: str, files: dict[str, bytes]) -> dict[str, bytes]:
+    """Small source-level API shims for mods compiled into the iOS host."""
+    if mod_id != "blazematica":
+        return files
+    replacements = {
+        "src/completion.rs": [
+            (b"CommandArgumentType, CommandSender, CommandSuggestion", b"CommandArgumentType, CommandSuggestion"),
+            (b"fn suggest(&self, _sender: Option<&CommandSender>, prefix: &str)", b"fn suggest(&self, prefix: &str)"),
+        ],
+        "src/ui.rs": [
+            (b"        let _ = self.draw.push_clip(r);\n", b""),
+            (b"        let _ = self.draw.pop_clip();\n", b""),
+        ],
+    }
+    for name, edits in replacements.items():
+        if name not in files:
+            raise Refused(f"BlazeMatica iOS compatibility patch: missing {name}")
+        data = files[name]
+        for old, new in edits:
+            if old not in data:
+                # A prior upstream update may already have fixed this call site.
+                continue
+            data = data.replace(old, new)
+        files[name] = data
+    return files
+
+
 def add(index: Path, out: Path, wanted: list[str], force: bool = False) -> None:
     asked = []
     for item in wanted:
@@ -403,6 +430,7 @@ def add(index: Path, out: Path, wanted: list[str], force: bool = False) -> None:
     for mod_id, version in sorted(asked):
         try:
             files = members(fetch(find(index, mod_id, version)))
+            files = patch_ios_compat(mod_id, files)
             p = plan(files, force=force)
             if (p["id"], p["version"]) != (mod_id, version):
                 raise Refused(f"{mod_id} {version}: the package says it is {p['id']} {p['version']}")
