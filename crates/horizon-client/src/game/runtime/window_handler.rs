@@ -281,24 +281,50 @@ impl Game<'_> {
                     }
                     crate::game::AmethystInput::Key(code, down) => {
                         if let (Some(window_id), Some(key)) = (window_id, amethyst_glfw_key(code)) {
-                            let event = winit::event::WindowEvent::KeyboardInput {
-                                device_id: winit::event::DeviceId::dummy(),
-                                event: winit::event::KeyEvent::amethyst_key_event(
-                                    winit::keyboard::PhysicalKey::Code(key),
-                                    if down {
-                                        winit::event::ElementState::Pressed
-                                    } else {
-                                        winit::event::ElementState::Released
-                                    },
-                                ),
-                                is_synthetic: false,
-                            };
+                            let key_event = winit::event::KeyEvent::amethyst_key_event(
+                                winit::keyboard::PhysicalKey::Code(key),
+                                if down {
+                                    winit::event::ElementState::Pressed
+                                } else {
+                                    winit::event::ElementState::Released
+                                },
+                            );
+                            let modifiers = glfw_modifiers(self.modifiers);
                             self.handle_window_event(
                                 event_loop,
                                 window_id,
-                                event,
+                                winit::event::WindowEvent::KeyboardInput {
+                                    device_id: winit::event::DeviceId::dummy(),
+                                    event: key_event.clone(),
+                                    is_synthetic: false,
+                                },
                                 input_trace::InputOrigin::User,
                             );
+
+                            // Match window_event's post-dispatch: vanilla key handling above does
+                            // not notify registered mod KeyMappings. Amethyst-injected keys must
+                            // reach the same mod binding path after Horizon handles the event.
+                            if !self.scripted_run() {
+                                let name = match key_event.physical_key {
+                                    PhysicalKey::Code(code) => horizon_client::keybinds::key_name(code),
+                                    PhysicalKey::Unidentified(_) => None,
+                                };
+                                let layout_key = horizon_client::keybinds::layout_key_name(
+                                    key_event.physical_key,
+                                    &key_without_modifiers(&key_event),
+                                );
+                                let raw_code =
+                                    horizon_client::keybinds::raw_key_code(key_event.physical_key);
+                                let action = match (key_event.state, key_event.repeat) {
+                                    (winit::event::ElementState::Released, _) => mod_api::KeyAction::Release,
+                                    (_, false) => mod_api::KeyAction::Press,
+                                    (_, true) => mod_api::KeyAction::Repeat,
+                                };
+                                self.with_user_input(true, |game| {
+                                    game.key_input(name, layout_key, raw_code, action, modifiers);
+                                    game.native_input_key_old(&key_event, modifiers);
+                                });
+                            }
 
                             // Winit normally sends modifier-state changes alongside hardware
                             // keyboard events. Amethyst's HUD sends key edges directly, so keep
