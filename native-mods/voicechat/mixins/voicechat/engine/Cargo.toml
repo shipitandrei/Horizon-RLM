@@ -11,3 +11,6 @@ publish = false
 cpal = "0.16"
 libloading = "0.8"
 ring = "0.17"
+
+# This engine is also checked as a standalone iOS crate in the diagnostic workflow.
+[workspace]
