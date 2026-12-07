@@ -31,6 +31,11 @@ use winit::{
     window::WindowId,
 };
 
+#[cfg(target_os = "ios")]
+unsafe extern "C" {
+    fn RLMLauncher_setKeyboardVisible(visible: bool);
+}
+
 pub(super) const HELP: &[&str] = &[
     "touch-layout [edit|done|reset]  the touch controls' layout (touch-layout.json): show it, edit it in place, save, or go back to the default",
 ];
@@ -1100,10 +1105,18 @@ impl Game<'_> {
         let context = self.text_context();
         if context != self.touch.context {
             self.touch.context = context;
-            self.touch.wanted = matches!(
-                context,
-                Some("chat" | "sign" | "book" | "command" | "mod" | "catalog")
-            );
+            // RLMLauncher owns the iOS keyboard through Amethyst's UIKit text field.
+            // Do not summon Winit's keyboard just because chat/catalog became visible;
+            // only a focused field tap (or Amethyst's keyboard control) should do that.
+            #[cfg(target_os = "ios")]
+            { self.touch.wanted = false; }
+            #[cfg(not(target_os = "ios"))]
+            {
+                self.touch.wanted = matches!(
+                    context,
+                    Some("chat" | "sign" | "book" | "command" | "mod" | "catalog")
+                );
+            }
             // The finger that opened it lifts on the new screen: that is not a tap beside its field.
             if self.touch.wanted {
                 self.touch.tap_from = None;
@@ -1130,7 +1143,13 @@ impl Game<'_> {
         if self.window.is_some() {
             self.android_keyboard(keyboard);
         }
-        #[cfg(not(target_os = "android"))]
+        #[cfg(target_os = "ios")]
+        if keyboard != self.touch.keyboard {
+            // Keep one keyboard owner on iOS: Amethyst's UIKit text field provides
+            // predictive text and forwards committed text/keys into Horizon.
+            unsafe { RLMLauncher_setKeyboardVisible(keyboard); }
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         if keyboard != self.touch.keyboard
             && let Some(window) = &self.window
         {
