@@ -369,8 +369,8 @@ pub struct Server {
     /// Whether operators get each other's command feedback (`[name: ...]`, vanilla's broadcastToAdmins);
     /// false leaves it to the console's log, so nobody in game sees an operator's commands.
     pub admin_feedback_to_ops: bool,
-    /// Whether 26.2 clients may join, their packets translated (horizon-protocol's `ClientSession`); off, they
-    /// are turned away as vanilla turns away any other release.
+    /// Whether supported older Java clients may join, their packets translated (horizon-protocol's
+    /// `ClientSession`); off, they are turned away as vanilla turns away any other release.
     pub accept_older_clients: bool,
 }
 

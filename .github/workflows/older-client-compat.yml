@@ -1,0 +1,80 @@
+name: older-client-compat
+on:
+  push:
+    branches: [integration/amethyst-hosted-ios]
+    paths:
+      - .github/workflows/older-client-compat.yml
+      - crates/horizon-client/tests/lan_bot.rs
+      - crates/horizon-client/src/lan/**
+      - crates/horizon-protocol/src/adapter/**
+      - crates/horizon-protocol/src/connection.rs
+      - crates/horizon-protocol/src/packets/**
+      - crates/horizon-protocol/src/ids/**
+      - crates/horizon-prepare/**
+      - research-lock.json
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: older-client-compat-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HORIZON_TELEMETRY_URL: "off"
+  HORIZON_LAUNCHER_NO_SELF_UPDATE: "1"
+  HORIZON_NO_AUDIO: "1"
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_FAST_DEBUG: "0"
+  CARGO_PROFILE_FAST_INCREMENTAL: "0"
+jobs:
+  java-1-21-11:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev libvulkan1 mesa-vulkan-drivers
+      - name: Install Rust
+        run: bash tools/ci/rustup_install.sh --profile minimal --component rustfmt
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: older-client-compat
+          cache-on-failure: true
+      - name: Download the pinned official game files
+        run: |
+          set -euo pipefail
+          mkdir -p minecraft
+          python3 - "$PWD/minecraft" > server-jar.txt <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'tools')
+          import ios_prepare
+          import lab
+          print(ios_prepare.download_game(lab.pinned_version(), Path(sys.argv[1]).resolve()))
+          PY
+          tail -n 1 server-jar.txt
+      - name: Prepare the vanilla resources required by the LAN test
+        run: |
+          set -euo pipefail
+          server=$(tail -n 1 server-jar.txt)
+          mkdir -p .local
+          export HORIZON_HOME="$RUNNER_TEMP/prepare/home" HORIZON_LAUNCHER_HOME="$RUNNER_TEMP/prepare/launcher"
+          export XDG_DATA_HOME="$RUNNER_TEMP/prepare/data" XDG_CONFIG_HOME="$RUNNER_TEMP/prepare/config"
+          cargo run --release -p horizon-prepare -- --root "$PWD" --prepare --complete \
+            --minecraft-dir "$GITHUB_WORKSPACE/minecraft" --server-jar "$server" --java-home "$JAVA_HOME" \
+            --output "$GITHUB_WORKSPACE/.local/horizon-client"
+      - name: Test the 1.21.11 protocol adapter
+        run: cargo test --profile fast -p horizon-protocol --lib
+      - name: Test a 1.21.11 client joining and playing over LAN
+        run: cargo test --profile fast -p horizon-client-lib --test lan_bot a_1_21_11_client_can_join_move_and_place_blocks -- --exact --nocapture

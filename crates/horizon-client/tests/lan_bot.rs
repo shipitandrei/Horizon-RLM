@@ -2204,6 +2204,118 @@ fn a_26_2_client_joins_only_a_server_that_accepts_older_clients() {
     assert_eq!(play.placed.len(), 1);
 }
 
+/// A Java 1.21.11 client can complete login, confirm teleports, move and place a block on a 26.3 host.
+/// This exercises the real server-side ClientSession adapter (the client sends protocol 774 packets).
+#[test]
+fn a_1_21_11_client_can_join_move_and_place_blocks() {
+    let Some(resources) = resources() else {
+        return;
+    };
+    const OLD: ServerVersion = ServerVersion::V1_21_11;
+    let net = NetConfig {
+        accept_older_clients: true,
+        older_clients_play: true,
+        ..NetConfig::loopback(0, "Test - World".into(), 8)
+    };
+    let mut play = server_with(&resources, net);
+    let port = play.hub.lan.port;
+    let walked = [9.5, f64::from(MIN_Y + 5), 9.5];
+    let (login, placed) = run(&mut play, move || {
+        let (mut bot, _) = join_as(OLD, port, "Old")?.map_err(|r| format!("refused: {r}"))?;
+        let (mut login, mut chunks, mut placed, mut sent) = (false, 0, None, false);
+        let accept_teleportation = OLD
+            .serverbound_id(
+                horizon_protocol::State::Play,
+                horizon_protocol::ids::play::serverbound::ACCEPT_TELEPORTATION,
+            )
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < deadline {
+            let (id, payload) = bot.recv()?;
+            use horizon_protocol::ids::play::clientbound as cb;
+            if id == cb::DISCONNECT {
+                return Err("disconnected".into());
+            }
+            if id == cb::COMMANDS {
+                continue;
+            }
+            // These packets have dedicated layout adapters or aren't needed for this gameplay assertion.
+            if matches!(
+                id,
+                cb::LEVEL_CHUNK_WITH_LIGHT
+                    | cb::LIGHT_UPDATE
+                    | cb::LEVEL_PARTICLES
+                    | cb::EXPLODE
+                    | cb::MOVE_ENTITY_POS
+                    | cb::MOVE_ENTITY_POS_ROT
+                    | cb::MOVE_ENTITY_ROT
+                    | cb::ENTITY_POSITION_SYNC
+                    | cb::ANIMATE
+                    | cb::RECIPE_BOOK_ADD
+            ) {
+                if id == cb::LEVEL_CHUNK_WITH_LIGHT {
+                    chunks += 1;
+                }
+                continue;
+            }
+            match C::decode(id, &payload).map_err(|e| format!("packet {id}: {e}"))? {
+                C::Login(_) => login = true,
+                C::PlayerPosition(p) => {
+                    // 1.21.11 sends only the teleport id; 26.3 also expects the resulting position.
+                    let mut w = horizon_protocol::buf::Writer::new();
+                    w.varint(p.teleport);
+                    bot.send_raw(accept_teleportation, &w.data)?;
+                }
+                C::ChunkBatchFinished(_) => {
+                    bot.send(
+                        S::ChunkBatchReceived(play::ChunkBatchReceived {
+                            chunks_per_tick: 20.0,
+                        })
+                        .encode(),
+                    )?;
+                    if chunks >= 9 && !sent {
+                        sent = true;
+                        bot.send(S::PlayerLoaded(Empty).encode())?;
+                        bot.send(
+                            S::MovePlayerPosRot(play::MovePlayerPosRot {
+                                x: walked[0],
+                                y: walked[1],
+                                z: walked[2],
+                                yaw: 90.0,
+                                pitch: 10.0,
+                                flags: 1,
+                            })
+                            .encode(),
+                        )?;
+                        bot.send(
+                            S::UseItemOn(play::UseItemOn {
+                                hand: 0,
+                                pos: [9, MIN_Y + 4, 9],
+                                face: 1,
+                                cursor: [0.5, 1.0, 0.5],
+                                inside: false,
+                                world_border: false,
+                                sequence: 77,
+                            })
+                            .encode(),
+                        )?;
+                    }
+                }
+                C::BlockUpdate(u) => placed = Some(Some((u.pos, u.state))),
+                C::BlockChangedAck(a) if a.sequence == 77 => break,
+                _ => {}
+            }
+        }
+        assert!(login, "no login packet");
+        assert!(sent, "the client never received its chunks");
+        Ok((login, placed.flatten()))
+    });
+    assert!(login, "no login packet");
+    assert_eq!(placed, Some(([9, MIN_Y + 5, 9], STONE as i32)));
+    assert_eq!(play.placed.len(), 1);
+    assert_eq!(play.hub.guests[0].position, walked);
+}
+
 /// The serverbound packets whose layout 26.3 changed reach the game from a 26.2 client as 26.3's: its
 /// teleport confirmations (the id alone) are taken, so its walk counts; its digging actions past 0 are one
 /// up (start 0 stays 0, stop 2 is 3); its main-hand swing is a punch and its off-hand swing nothing.

@@ -232,12 +232,12 @@ pub const HORIZON_CLIENTS_ONLY: &str = "horizon-clients-only";
 /// What another client is told.
 pub const HORIZON_CLIENTS_ONLY_REASON: &str =
     "This server is for the Horizon client: playhorizon.dev";
-/// The server.properties key (server.toml's `server.accept_older_clients`) that lets 26.2 clients join
-/// (off unless "true").
+/// The server.properties key (server.toml's `server.accept_older_clients`) that lets supported older
+/// Java clients join (off unless "true").
 pub const ACCEPT_OLDER_CLIENTS: &str = "horizon-accept-older-clients";
-/// What a 26.2 client is told while only its packet ids are translated (#10404).
+/// What a recognized older client is told when older-client gameplay is not enabled.
 pub const OLDER_CLIENTS_UNFINISHED: &str =
-    "This server lets 26.2 join, but Horizon cannot translate 26.2 yet: join with 26.3";
+    "This server recognizes your client version, but older-client gameplay is not enabled yet";
 
 /// How the server side of the network behaves: an integrated server's LAN
 /// uses the defaults, a dedicated server takes them from server.properties.
@@ -302,14 +302,12 @@ pub struct NetConfig {
     /// client whose `minecraft:brand` isn't Horizon's is turned away during
     /// configuration. A brand can be spoofed: a gate, not security.
     pub horizon_clients_only: bool,
-    /// `horizon-accept-older-clients` (off): a client of 26.2 joins too, its packets renumbered
-    /// (horizon_protocol::adapter::ClientSession). Off, it is turned away as vanilla turns it away.
+    /// `horizon-accept-older-clients` (off): supported older Java clients may join with packets translated
+    /// by horizon_protocol::adapter::ClientSession. Off, they are turned away as vanilla turns them away.
     pub accept_older_clients: bool,
-    /// Lets an older client past configuration although only its packet ids are translated yet
-    /// (#10404's later parts translate the registry ids and the packets whose layout changed): for tests
-    /// of the id renumbering, never in server.toml. False, such a client is told
-    /// [`OLDER_CLIENTS_UNFINISHED`] before any registry data, tag or play packet would reach it in 26.3's
-    /// ids and layouts.
+    /// Lets an accepted older client enter play after configuration. Test-only until a protocol's
+    /// end-to-end gameplay compatibility is verified and selectively exposed; production configs leave
+    /// this false. When false, the client is told [`OLDER_CLIENTS_UNFINISHED`] before registry data or play.
     pub older_clients_play: bool,
     /// `horizon-lod-distance` (Horizon's own server.properties key, 64): how
     /// far, in chunks, the server samples far terrain for Horizon clients

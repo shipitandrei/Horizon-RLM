@@ -1385,8 +1385,8 @@ fn login_and_configure(
             _ => {}
         }
     };
-    // An older client's packet ids are translated, not yet what is inside them (#10404): the registry data,
-    // tags and play packets would reach it in 26.3's ids and layouts, so it is turned away before them.
+    // The ClientSession adapter translates packet ids, registries and changed layouts. This separate
+    // test-only gate stays closed in production until a protocol has end-to-end gameplay coverage.
     if let Some(version) = c.older_client()
         && !shared.config.older_clients_play
     {
