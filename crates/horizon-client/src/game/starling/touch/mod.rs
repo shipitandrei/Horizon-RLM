@@ -5,6 +5,8 @@
 //! back key is Escape, and the chat raises the on-screen keyboard and moves above it. On the
 //! screens with slots a finger works them as Bedrock's touch inventory does (slots.rs). The player's
 //! own buttons are in the layout as the game's own.
+// The iOS Amethyst keyboard bridge is the only unsafe part of this touch module.
+#![cfg_attr(all(target_os = "ios", feature = "amethyst-host"), allow(unsafe_code))]
 mod slots;
 mod text_mirror;
 
