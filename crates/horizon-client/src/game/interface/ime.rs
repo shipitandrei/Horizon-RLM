@@ -25,6 +25,11 @@ impl Game<'_> {
         if self.sign_edit.is_some() || matches!(self.book, Some(BookScreen::Edit { .. })) {
             return true;
         }
+        // The iOS mod/resource-pack/shader catalog is an overlay, not a Screen variant.
+        // Its search field must participate in the same IME focus path as native screens.
+        if self.catalog_typing() {
+            return true;
+        }
         let focused = match self.screen {
             Screen::Chat | Screen::CommandBlock | Screen::Social => true,
             Screen::DebugOptions => self
@@ -172,6 +177,12 @@ impl Game<'_> {
             return;
         }
         if self.dialog_type(text) {
+            return;
+        }
+        // Catalog search is an overlay over the current screen, so route its committed text
+        // before matching `self.screen` (which still names the screen underneath it).
+        if self.catalog_typing() {
+            self.catalog_type(text);
             return;
         }
         if self.title_input_active() {

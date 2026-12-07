@@ -1110,10 +1110,11 @@ impl Game<'_> {
             }
         }
         let keyboard = self.touch_shown() && self.touch.wanted && self.focused;
-        // iOS: the window's own keyboard, for the control system's fields too (its preset names,
-        // a custom button's text), which type through key events there.
+        // iOS uses Amethyst's controls, so touch_shown() is deliberately false there. That must
+        // not disable Horizon's native text input: chat, menus and the in-game catalog still ask
+        // Winit's view for the system keyboard. The control editor has its own keyboard request.
         #[cfg(target_os = "ios")]
-        let keyboard = keyboard || (self.mobile_keyboard_active() && self.focused);
+        let keyboard = (self.touch.wanted || self.mobile_keyboard_active()) && self.focused;
         // On Android the keyboard's editor shows it (text_mirror.rs).
         #[cfg(target_os = "android")]
         if self.window.is_some() {
