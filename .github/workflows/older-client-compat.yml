@@ -25,7 +25,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_FAST_DEBUG: "0"
-  CARGO_PROFILE_FAST_INCREMENTAL: "0"
+  CARGO_PROFILE_FAST_INCREMENTAL: "false"
 jobs:
   java-1-21-11:
     runs-on: ubuntu-latest
