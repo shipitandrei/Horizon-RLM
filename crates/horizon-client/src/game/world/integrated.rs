@@ -1090,6 +1090,7 @@ pub(super) struct ServerOptions {
     pub port: Option<u16>,
     pub guest_commands: bool,
     pub force: bool,
+    pub accept_java_1_21_11: bool,
 }
 
 /// The server thread's side.
@@ -1329,6 +1330,7 @@ impl Game<'_> {
             port: published,
             guest_commands: published.is_some() && host.is_some_and(|h| h.settings.guest_commands),
             force: published.is_none() || host.is_some_and(|h| h.settings.force_game_mode),
+            accept_java_1_21_11: host.is_some_and(|h| h.hub.lan.shared.accepts_java_1_21_11()),
         }
     }
     /// `IntegratedServer.setPersonalGameType`: the owner's game mode.

@@ -470,6 +470,7 @@ pub struct Shared {
     /// `DedicatedServer.setAcceptsTransfers`: whether a login by transfer from another server
     /// is accepted (`accepts-transfers`), live.
     accepts_transfers: AtomicBool,
+    accept_java_1_21_11: AtomicBool,
     /// PlayerList.players in join order: profile id and name.
     online: Mutex<Vec<(u128, String)>>,
     next: AtomicU32,
@@ -490,6 +491,14 @@ pub struct Shared {
     shutting_down: AtomicBool,
 }
 impl Shared {
+    /// Whether Java 1.21.11 (protocol 774) may join this LAN host.
+    pub fn accepts_java_1_21_11(&self) -> bool {
+        self.accept_java_1_21_11.load(Ordering::Relaxed)
+    }
+    /// Change the experimental protocol-774 gate without restarting the LAN host.
+    pub fn set_accept_java_1_21_11(&self, accept: bool) {
+        self.accept_java_1_21_11.store(accept, Ordering::Relaxed);
+    }
     /// The registries and tags a new connection is sent.
     pub fn sync(&self) -> Arc<data::SyncData> {
         self.sync.lock().unwrap_or_else(|e| e.into_inner()).clone()
@@ -749,6 +758,7 @@ impl Lan {
             hide_online_players: AtomicBool::new(hide_online_players),
             enable_status: AtomicBool::new(enable_status),
             accepts_transfers: AtomicBool::new(config.accepts_transfers),
+            accept_java_1_21_11: AtomicBool::new(config.accept_java_1_21_11),
             online: Mutex::new(Vec::new()),
             next: AtomicU32::new(1),
             stop: AtomicBool::new(false),

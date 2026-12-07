@@ -825,7 +825,7 @@ fn older_client(
     let version = ServerVersion::from_protocol(protocol)?;
     ((shared.config.accept_older_clients
         || (protocol == ServerVersion::V1_21_11.protocol()
-            && shared.config.accept_java_1_21_11))
+            && shared.accepts_java_1_21_11()))
         && version.at_most(ServerVersion::V26_2)
         && !version.at_most(ServerVersion::V1_20_3))
     .then_some(version)
@@ -1392,7 +1392,7 @@ fn login_and_configure(
     if let Some(version) = c.older_client()
         && !shared.config.older_clients_play
         && !(version == horizon_protocol::adapter::ServerVersion::V1_21_11
-            && shared.config.accept_java_1_21_11)
+            && shared.accepts_java_1_21_11())
     {
         let text = super::OLDER_CLIENTS_UNFINISHED;
         let reason = horizon_core::nbt::Tag::String(horizon_core::nbt::JavaString::from(text));

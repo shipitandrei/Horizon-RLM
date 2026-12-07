@@ -46,6 +46,9 @@ jobs:
           rustfmt --edition 2024 --config skip_children=true --check \
             crates/horizon-client/src/lan/conn.rs \
             crates/horizon-client/src/lan/mod.rs \
+            crates/horizon-client/src/game/network/lan/mod.rs \
+            crates/horizon-client/src/game/network/lan_screen.rs \
+            crates/horizon-client/src/game/world/integrated.rs \
             crates/horizon-client/tests/lan_bot.rs \
             crates/horizon-server-launch/src/config.rs
       - uses: actions/setup-java@v4

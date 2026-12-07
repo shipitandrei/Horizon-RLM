@@ -228,7 +228,9 @@ The 26.2 path is still gated because its changed packet layouts are not yet veri
 
 For Java 1.21.11 specifically (protocol 774), use the separate experimental `accept_java_1_21_11 = true`
 setting. It admits only protocol 774 and enables its existing translation path; it does not enable other older
-releases. The corresponding `server.properties` key is `horizon-accept-java-1-21-11`. It is off by default.
+releases. In an integrated world, this is the **Java 1.21.11 compatibility** switch in the in-game World Options
+multiplayer section; it can be changed while the world is open to LAN. On a dedicated server, the corresponding
+`server.properties` key is `horizon-accept-java-1-21-11`. It is off by default.
 This is an opt-in compatibility experiment, not a claim of verified vanilla-client interoperability: test with a
 real Java 1.21.11 client before relying on it. `accept_older_clients` remains off unless you deliberately want
 the broader older-client admission behavior.

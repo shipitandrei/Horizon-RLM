@@ -30,6 +30,7 @@ pub(super) struct WorldOptions {
     hint: u16,
     guest_commands: bool,
     force: bool,
+    accept_java_1_21_11: bool,
     hardcore: bool,
     /// The level's own lock (LevelData.isDifficultyLocked).
     difficulty_locked: bool,
@@ -65,6 +66,7 @@ struct Snapshot {
     port: u16,
     guest_commands: bool,
     force: bool,
+    accept_java_1_21_11: bool,
 }
 
 const MODES: [&str; 4] = ["survival", "creative", "adventure", "spectator"];
@@ -74,7 +76,7 @@ const DIFFICULTIES: [&str; 4] = ["peaceful", "easy", "normal", "hard"];
 const HEADER: f32 = 33.0;
 const FOOTER: f32 = 33.0;
 /// The scrolled content: both grids, each padded by 8 and 8 apart.
-const CONTENT: f32 = 218.0;
+const CONTENT: f32 = 242.0;
 /// The category headings' tops (FocusableTextWidget, padding 4).
 const GENERAL_TOP: f32 = 8.0;
 const MULTIPLAYER_TOP: f32 = 145.0;
@@ -100,6 +102,7 @@ enum Button {
     Lan,
     CommandAccess,
     Force,
+    Java1211,
     Apply,
     Cancel,
 }
@@ -186,6 +189,7 @@ impl WorldOptions {
             },
             guest_commands: self.guest_commands && self.lan && self.cheats,
             force: self.force,
+            accept_java_1_21_11: self.accept_java_1_21_11,
         }
     }
     fn changed(&self) -> bool {
@@ -217,6 +221,7 @@ impl WorldOptions {
             (Button::Lan, x, top + 166.0, 150.0),
             (Button::CommandAccess, x, top + 190.0, 150.0),
             (Button::Force, right, top + 190.0, 150.0),
+            (Button::Java1211, x, top + 214.0, 308.0),
         ]
     }
     /// The footer's two buttons, centred in its 33 pixels (FrameLayout
@@ -277,6 +282,10 @@ impl WorldOptions {
                 "options.worldOptions.guest.force_game_mode",
                 on_off(self.force || !self.lan || self.hardcore),
             ),
+            Button::Java1211 => Text::literal(format!(
+                "Java 1.21.11 compatibility: {}",
+                if self.accept_java_1_21_11 { "On" } else { "Off" }
+            )),
             Button::Apply => Text::translate("menu.multiplayerOptions.applyChanges", &[]),
             Button::Cancel => Text::translate("gui.cancel", &[]),
         }
@@ -352,6 +361,16 @@ impl WorldOptions {
                     labelled(key, on_off(!shown_force)),
                 )
             }
+            Button::Java1211 => cycle(
+                format!(
+                    "Java 1.21.11 compatibility: {}",
+                    if self.accept_java_1_21_11 { "On" } else { "Off" }
+                ),
+                format!(
+                    "Java 1.21.11 compatibility: {}",
+                    if !self.accept_java_1_21_11 { "On" } else { "Off" }
+                ),
+            ),
             Button::Lock => {
                 let message = tr(
                     "gui.narrate.button",
@@ -397,6 +416,7 @@ impl WorldOptions {
             Button::Restrictions => true,
             Button::CommandAccess => self.lan && self.cheats,
             Button::Force => self.lan && !(self.guest_commands && self.cheats) && !self.hardcore,
+            Button::Java1211 => true,
             Button::Apply => self.changed(),
             Button::Lan | Button::Cancel => true,
         }
@@ -655,6 +675,7 @@ impl Game<'_> {
             hint,
             guest_commands: state.guest_commands,
             force: state.force,
+            accept_java_1_21_11: state.accept_java_1_21_11,
             hardcore: state.hardcore,
             difficulty_locked: state.difficulty_locked,
             locked: state.difficulty_locked || state.hardcore,
@@ -673,6 +694,7 @@ impl Game<'_> {
                 port: 0,
                 guest_commands: false,
                 force: false,
+                accept_java_1_21_11: false,
             },
         };
         options.initial = options.snapshot();
@@ -1158,6 +1180,11 @@ impl Game<'_> {
                             self.audio.play_button_click();
                             return;
                         }
+                        Button::Java1211 => {
+                            o.accept_java_1_21_11 = !o.accept_java_1_21_11;
+                            self.audio.play_button_click();
+                            return;
+                        }
                         _ => {}
                     }
                 }
@@ -1300,6 +1327,7 @@ impl Game<'_> {
             }
             Some(Button::CommandAccess) => o.guest_commands = !o.guest_commands,
             Some(Button::Force) => o.force = !o.force,
+            Some(Button::Java1211) => o.accept_java_1_21_11 = !o.accept_java_1_21_11,
             Some(Button::Cancel) => {
                 self.world_options = Some(o);
                 self.close_world_options();
@@ -1612,6 +1640,7 @@ impl Game<'_> {
                         }
                         Button::CommandAccess => o.guest_commands = !o.guest_commands,
                         Button::Force => o.force = !o.force,
+                        Button::Java1211 => o.accept_java_1_21_11 = !o.accept_java_1_21_11,
                         Button::Cancel => {
                             self.world_options = Some(o);
                             self.close_world_options();
@@ -1701,6 +1730,10 @@ impl Game<'_> {
             port: self.lan_port(),
             guest_commands,
             force,
+            accept_java_1_21_11: self
+                .lan
+                .as_ref()
+                .is_some_and(|h| h.hub.lan.shared.accepts_java_1_21_11()),
         }
     }
 
@@ -1758,8 +1791,9 @@ impl Game<'_> {
             self.set_allow_commands(wanted.cheats);
             self.owner_allow_commands(wanted.cheats);
         }
-        let settings_changed =
-            wanted.guest_commands != before.guest_commands || wanted.force != before.force;
+        let settings_changed = wanted.guest_commands != before.guest_commands
+            || wanted.force != before.force
+            || wanted.accept_java_1_21_11 != before.accept_java_1_21_11;
         if wanted.lan != before.lan || (wanted.lan && wanted.port != before.port) {
             self.lan_close(before.lan);
             if wanted.lan {
@@ -1772,8 +1806,13 @@ impl Game<'_> {
                     self.send_publish_message(Text::translate("commands.publish.failed", &[]));
                 }
             }
-        } else if settings_changed {
-            self.lan_apply_settings(wanted.guest_commands, wanted.force);
+        }
+        if settings_changed || wanted.accept_java_1_21_11 != before.accept_java_1_21_11 {
+            self.lan_apply_settings(
+                wanted.guest_commands,
+                wanted.force,
+                wanted.accept_java_1_21_11,
+            );
         }
     }
 }
@@ -1852,6 +1891,7 @@ mod tests {
             hint: 25565,
             guest_commands: false,
             force: true,
+            accept_java_1_21_11: false,
             hardcore,
             difficulty_locked: false,
             locked: hardcore,
@@ -1870,6 +1910,7 @@ mod tests {
                 port: 0,
                 guest_commands: false,
                 force: false,
+                accept_java_1_21_11: false,
             },
         };
         o.initial = o.snapshot();
@@ -1896,10 +1937,22 @@ mod tests {
         // The Multiplayer grid 24 below: padding, spacing, padding.
         assert_eq!(at(Button::Lan), (59.0, 199.0, 150.0));
         assert_eq!(at(Button::Force), (217.0, 223.0, 150.0));
+        assert_eq!(at(Button::Java1211), (59.0, 247.0, 308.0));
         assert_eq!(at(Button::Apply), (59.0, 213.0, 150.0));
-        // 218 pixels of content over 174 between the separators.
-        assert_eq!(options(true, false).scroll_limit(240.0), 44.0);
+        // 242 pixels of content over 174 between the separators.
+        assert_eq!(options(true, false).scroll_limit(240.0), 68.0);
         assert_eq!(options(true, false).scroll_limit(400.0), 0.0);
+    }
+
+    #[test]
+    fn java_1_21_11_compatibility_is_an_explicit_world_option() {
+        let mut o = options(true, false);
+        assert!(!o.accept_java_1_21_11);
+        assert!(!o.changed());
+        assert!(o.active(Button::Java1211));
+        o.accept_java_1_21_11 = true;
+        assert!(o.changed());
+        assert!(o.snapshot().accept_java_1_21_11);
     }
 
     #[test]
