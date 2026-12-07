@@ -369,10 +369,10 @@ impl WorldOptions {
                 format!(
                     "Java 1.21.11 compatibility: {}",
                     if self.accept_java_1_21_11 {
-                    "On"
-                } else {
-                    "Off"
-                }
+                        "On"
+                    } else {
+                        "Off"
+                    }
                 ),
                 format!(
                     "Java 1.21.11 compatibility: {}",
