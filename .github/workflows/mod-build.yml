@@ -31,6 +31,8 @@ on:
   # Branches only: a tag's push has no paths to go by, and would build for nobody.
   push:
     branches: ["**"]
+    branches-ignore:
+      - debug/force-build-user-mods-20261207
     paths:
       - .github/workflows/mod-build.yml
       - tools/mod_build_key.py
