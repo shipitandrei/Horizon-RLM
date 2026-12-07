@@ -2208,9 +2208,9 @@ fn a_26_2_client_joins_only_a_server_that_accepts_older_clients() {
 /// This exercises the real server-side ClientSession adapter (the client sends protocol 774 packets).
 #[test]
 fn a_1_21_11_client_can_join_move_and_place_blocks() {
-    let Some(resources) = resources() else {
-        return;
-    };
+    let resources = resources().expect(
+        "prepared vanilla resources are required for the Java 1.21.11 LAN compatibility test",
+    );
     const OLD: ServerVersion = ServerVersion::V1_21_11;
     let net = NetConfig {
         accept_older_clients: true,
