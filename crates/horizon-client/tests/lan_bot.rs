@@ -1924,6 +1924,19 @@ impl Numbered {
             .ok_or_else(|| format!("no clientbound packet {id} in {:?}", self.state))?;
         Ok((pinned, payload))
     }
+
+    /// Receive and decode the next play packet using this client's pinned packet IDs.
+    fn recv_play(&mut self) -> Result<C, String> {
+        let (id, payload) = self.recv()?;
+        match C::decode(id, &payload) {
+            Ok(packet) => Ok(packet),
+            // The command tree has argument nodes the client-side test decoder does not decode.
+            Err(_) if id == horizon_protocol::ids::play::clientbound::COMMANDS => {
+                Ok(C::Unknown(id, payload))
+            }
+            Err(error) => Err(format!("packet {id}: {error}")),
+        }
+    }
 }
 
 /// A login as `version`: `Err` with the refusal (login's JSON, configuration's text), or the client once in
