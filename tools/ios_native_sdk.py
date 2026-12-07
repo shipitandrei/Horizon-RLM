@@ -127,7 +127,7 @@ def hooks_path(files: dict[str, bytes], mod_id: str) -> str:
     raise Refused(f"{mod_id}: no #[horizon_mod] in its source")
 
 
-def plan(files: dict[str, bytes]) -> dict:
+def plan(files: dict[str, bytes], force: bool = False) -> dict:
     """What a build needs to know of a package, or why it can't take it."""
     if "horizon-mod.toml" not in files:
         raise Refused("the package has no horizon-mod.toml")
@@ -140,9 +140,12 @@ def plan(files: dict[str, bytes]) -> dict:
     native = manifest.get("native")
     if not isinstance(native, dict):
         raise Refused(f"{mod_id}: not a native mod")
-    # Diagnostic force-build: retain the manifest's native source-injection metadata, but compile
-    # its Rust package even when it declares native mixins/modules. This does NOT apply those hooks;
-    # it is a compiler probe, not a claim that the resulting app has the mod's full functionality.
+    tables = sorted(key for key, value in native.items() if isinstance(value, (list, dict)))
+    if tables and not force:
+        raise Refused(f"{mod_id}: it changes the game's own source ([native.{', native.'.join(tables)}]), "
+                      "which a build from the catalog does not do (use add --force for a compiler probe)")
+    # --force only bypasses the source-injection manifest filter. It does not apply the declared
+    # mixins/modules; this compiles the Rust package as a diagnostic, not as a functional port.
     if "build.rs" in files:
         raise Refused(f"{mod_id}: it has a build script, which a build from the catalog does not run")
     if "Cargo.toml" not in files or "src/lib.rs" not in files:
@@ -164,10 +167,10 @@ def plan(files: dict[str, bytes]) -> dict:
             dependencies.append((name, None))
         elif isinstance(spec, str):
             dependencies.append((name, {"version": spec}))
-        elif isinstance(spec, dict) and "path" in spec and not any(
+        elif force and isinstance(spec, dict) and "path" in spec and not any(
             key in spec for key in ("git", "registry", "registry-index")
         ):
-            # Permit only package-internal relative path dependencies (e.g. Blazematica's core).
+            # Force mode permits only package-internal relative path dependencies (e.g. Blazematica's core).
             path = Path(spec["path"])
             if path.is_absolute() or ".." in path.parts:
                 raise Refused(f"{mod_id}: its dependency {name} escapes the package")
@@ -380,7 +383,7 @@ def content(index: Path, report: Path) -> None:
     print(f"{runs} of {len(rows)} content mods are content alone")
 
 
-def add(index: Path, out: Path, wanted: list[str]) -> None:
+def add(index: Path, out: Path, wanted: list[str], force: bool = False) -> None:
     asked = []
     for item in wanted:
         mod_id, _, version = item.partition("@")
@@ -400,7 +403,7 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
     for mod_id, version in sorted(asked):
         try:
             files = members(fetch(find(index, mod_id, version)))
-            p = plan(files)
+            p = plan(files, force=force)
             if (p["id"], p["version"]) != (mod_id, version):
                 raise Refused(f"{mod_id} {version}: the package says it is {p['id']} {p['version']}")
         except Refused as why:
@@ -465,8 +468,25 @@ def self_test() -> None:
     assert 'mod_api = { package = "horizon-mod-api", path = ' in package_manifest(p)
     text = built_mods([p])
     assert 'id: "zoom"' in text and "hmod_zoom::horizon_pe_entry::entry()" in text and "Side::Client" in text
+    source_injection = package(manifest + "[[native.mixin]]\ntarget = \"x\"\n", cargo)
+    try:
+        plan(source_injection)
+    except Refused:
+        pass
+    else:
+        raise AssertionError("source injection unexpectedly passed without --force")
+    forced = plan(source_injection, force=True)
+    assert forced["id"] == "zoom"
+    local_dependency = package(manifest, cargo + 'core = { path = "src/core" }\n')
+    try:
+        plan(local_dependency)
+    except Refused:
+        pass
+    else:
+        raise AssertionError("path dependency unexpectedly passed without --force")
+    forced_local = plan(local_dependency, force=True)
+    assert 'core = { path = "src/core" }' in package_manifest(forced_local)
     refused = [
-        package(manifest + "[[native.mixin]]\ntarget = \"x\"\n", cargo),
         package(manifest, cargo, more={"build.rs": b"fn main() {}"}),
         package(manifest, cargo + 'evil = { git = "https://example.com/x" }\n'),
         package(manifest, cargo + 'near = { path = "../x" }\n'),
@@ -500,8 +520,14 @@ def main() -> None:
     args = sys.argv[1:]
     if args == ["--self-test"]:
         self_test()
-    elif len(args) >= 4 and args[0] == "add":
-        add(Path(args[1]), Path(args[2]).resolve(), args[3:])
+    elif args and args[0] == "add":
+        rest = args[1:]
+        force = bool(rest and rest[0] == "--force")
+        if force:
+            rest = rest[1:]
+        if len(rest) < 3:
+            sys.exit("ios_native_sdk: add [--force] INDEX OUT id@version...")
+        add(Path(rest[0]), Path(rest[1]).resolve(), rest[2:], force=force)
     elif len(args) == 3 and args[0] == "survey":
         survey(Path(args[1]), Path(args[2]).resolve())
     elif len(args) == 3 and args[0] == "content":
