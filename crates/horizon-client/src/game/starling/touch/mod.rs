@@ -1106,17 +1106,12 @@ impl Game<'_> {
         if context != self.touch.context {
             self.touch.context = context;
             // RLMLauncher owns the iOS keyboard through Amethyst's UIKit text field.
-            // Do not summon Winit's keyboard just because chat/catalog became visible;
-            // only a focused field tap (or Amethyst's keyboard control) should do that.
-            #[cfg(target_os = "ios")]
-            { self.touch.wanted = false; }
-            #[cfg(not(target_os = "ios"))]
-            {
-                self.touch.wanted = matches!(
-                    context,
-                    Some("chat" | "sign" | "book" | "command" | "mod" | "catalog")
-                );
-            }
+            // Chat is deliberately manual: opening the chat screen must not pop the keyboard.
+            // Other Horizon PE text screens (including the catalog search) still request it.
+            self.touch.wanted = matches!(
+                context,
+                Some("sign" | "book" | "command" | "mod" | "catalog")
+            );
             // The finger that opened it lifts on the new screen: that is not a tap beside its field.
             if self.touch.wanted {
                 self.touch.tap_from = None;
