@@ -76,9 +76,10 @@ jobs:
           mkdir -p .local
           export HORIZON_HOME="$RUNNER_TEMP/prepare/home" HORIZON_LAUNCHER_HOME="$RUNNER_TEMP/prepare/launcher"
           export XDG_DATA_HOME="$RUNNER_TEMP/prepare/data" XDG_CONFIG_HOME="$RUNNER_TEMP/prepare/config"
+          version=$(python3 -c 'import json; print(json.load(open("research-lock.json"))["minecraft"]["version"])')
           cargo run --release -p horizon-prepare -- --root "$PWD" --prepare --complete \
             --minecraft-dir "$GITHUB_WORKSPACE/minecraft" --server-jar "$server" --java-home "$JAVA_HOME" \
-            --output "$GITHUB_WORKSPACE/.local/horizon-client"
+            --output "$GITHUB_WORKSPACE/.local/horizon-client/$version"
       - name: Test the 1.21.11 protocol adapter
         run: cargo test --profile fast -p horizon-protocol --lib
       - name: Test a 1.21.11 client joining and playing over LAN
