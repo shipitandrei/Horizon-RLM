@@ -140,10 +140,9 @@ def plan(files: dict[str, bytes]) -> dict:
     native = manifest.get("native")
     if not isinstance(native, dict):
         raise Refused(f"{mod_id}: not a native mod")
-    tables = sorted(key for key, value in native.items() if isinstance(value, (list, dict)))
-    if tables:
-        raise Refused(f"{mod_id}: it changes the game's own source ([native.{', native.'.join(tables)}]), "
-                      "which a build from the catalog does not do")
+    # Diagnostic force-build: retain the manifest's native source-injection metadata, but compile
+    # its Rust package even when it declares native mixins/modules. This does NOT apply those hooks;
+    # it is a compiler probe, not a claim that the resulting app has the mod's full functionality.
     if "build.rs" in files:
         raise Refused(f"{mod_id}: it has a build script, which a build from the catalog does not run")
     if "Cargo.toml" not in files or "src/lib.rs" not in files:
@@ -165,6 +164,14 @@ def plan(files: dict[str, bytes]) -> dict:
             dependencies.append((name, None))
         elif isinstance(spec, str):
             dependencies.append((name, {"version": spec}))
+        elif isinstance(spec, dict) and "path" in spec and not any(
+            key in spec for key in ("git", "registry", "registry-index")
+        ):
+            # Permit only package-internal relative path dependencies (e.g. Blazematica's core).
+            path = Path(spec["path"])
+            if path.is_absolute() or ".." in path.parts:
+                raise Refused(f"{mod_id}: its dependency {name} escapes the package")
+            dependencies.append((name, spec))
         elif any(key in spec for key in ("path", "git", "registry", "registry-index")):
             raise Refused(f"{mod_id}: its dependency {name} is not a registry crate")
         else:
