@@ -25,6 +25,8 @@ OLD_FOLDER = "crates/horizon-client/src/"
 OLD_ROOT = OLD_FOLDER + "lib.rs"
 # What Horizon renamed since, and takes the same arguments.
 RENAMED = {
+    # The package is named horizon-mod-render, but its Rust library crate is `mod_render`.
+    "horizon_mod_render::render::render_needs": "mod_render::render::render_needs",
     "horizon_client::game::titles::Game<'_>::draw_titles": "horizon_client::game::titles::Game<'_>::draw_title",
     # The packet decoded, which Horizon's hook gives and the split's (an id and a payload) doesn't.
     "horizon_client::game::native_hooks::Game<'_>::native_client_packet": (
