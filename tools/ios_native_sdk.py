@@ -410,6 +410,29 @@ def patch_ios_compat(mod_id: str, files: dict[str, bytes]) -> dict[str, bytes]:
     return files
 
 
+def add_blazematica_renderer_dependency() -> None:
+    """Link the native renderer mixins to the compiled BlazeMatica crate.
+
+    The source mixins are injected into horizon-client-render, while the ordinary
+    catalog mod entry is linked by horizon-ios-game. The renderer therefore needs
+    its own dependency alias for the same hmod package.
+    """
+    manifest = ROOT / "crates" / "horizon-client-render" / "Cargo.toml"
+    text = manifest.read_text(encoding="utf-8")
+    dependency = 'blazematica = { package = "hmod-blazematica", path = "../../native-mods-build/blazematica" }'
+    parsed = tomllib.loads(text)
+    existing = parsed.get("dependencies", {}).get("blazematica")
+    if existing is not None:
+        expected = {"package": "hmod-blazematica", "path": "../../native-mods-build/blazematica"}
+        if existing != expected:
+            raise Refused(f"horizon-client-render already has an incompatible blazematica dependency: {existing!r}")
+        return
+    head = "[dependencies]\n"
+    if text.count(head) != 1:
+        raise Refused(f"{manifest} has no single [dependencies] section")
+    manifest.write_text(text.replace(head, head + dependency + "\n", 1), encoding="utf-8")
+
+
 def add(index: Path, out: Path, wanted: list[str], force: bool = False) -> None:
     asked = []
     for item in wanted:
@@ -445,6 +468,8 @@ def add(index: Path, out: Path, wanted: list[str], force: bool = False) -> None:
         plans.append(p)
 
     workspace_member()
+    if any(p["id"] == "blazematica" for p in plans):
+        add_blazematica_renderer_dependency()
     manifest = GAME / "Cargo.toml"
     text = manifest.read_text(encoding="utf-8")
     head = "[target.'cfg(target_os = \"ios\")'.dependencies]\n"
