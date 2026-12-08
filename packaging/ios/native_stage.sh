@@ -16,8 +16,9 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 MIXINS_GIT=https://github.com/horizon-rust/horizon-mixins
-# Starling's (packaging/android/native_build.sh MIXINS_REV), which is Horizon's launcher's.
-MIXINS_REV=$(sed -n 's/^MIXINS_REV=\([0-9a-f]\{40\}\)$/\1/p' "$here/../android/native_build.sh")
+# Legacy bundles use the Android build's tool; modern .hmod staging supplies its manifest-pinned
+# tool and root explicitly (the exact release checked by horizon-mod-package).
+MIXINS_REV=${NATIVE_MIXINS_REV:-$(sed -n 's/^MIXINS_REV=\([0-9a-f]\{40\}\)$/\1/p' "$here/../android/native_build.sh")}
 
 fail() { echo "native_stage: $*" >&2; exit 1; }
 [ $# -eq 2 ] || fail "usage: native_stage.sh SOURCE BUNDLES"
@@ -29,7 +30,7 @@ cache=${NATIVE_CACHE:-$HOME/.cache/starling-native}
 mkdir -p "$cache"
 cache=$(cd "$cache" && pwd -P)
 
-tools=$cache/mixins-${MIXINS_REV:0:12}
+tools=${NATIVE_MIXINS_ROOT:-$cache/mixins-${MIXINS_REV:0:12}}
 if [ ! -x "$tools/bin/horizon-mixins" ]; then
   cargo install --locked --git "$MIXINS_GIT" --rev "$MIXINS_REV" --root "$tools" horizon-mixins-cli
 fi
