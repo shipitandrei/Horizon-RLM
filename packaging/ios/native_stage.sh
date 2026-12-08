@@ -62,11 +62,15 @@ if text.count(line + "\n") != 1:
 manifest.write_text(text.replace(line + "\n", 'path = "plan-stub.rs"\n'), encoding="utf-8")
 (root / "crates/horizon-android/plan-stub.rs").write_text("", encoding="utf-8")
 lib = root / "crates/horizon-client/src/lib.rs"
-attr = '#![cfg_attr(not(target_os = "android"), forbid(unsafe_code))]'
 lines = lib.read_text(encoding="utf-8").split("\n")
-if lines.count(attr) != 1:
-    sys.exit(f"native_stage: {lib} no longer has: {attr}")
-lines.remove(attr)
+attrs = [
+    '#![cfg_attr(not(target_os = "android"), forbid(unsafe_code))]',
+    '#![cfg_attr(not(target_os = "android"), deny(unsafe_code))]',
+]
+found = [attr for attr in attrs if lines.count(attr) == 1]
+if len(found) != 1 or any(lines.count(attr) for attr in attrs if attr not in found):
+    sys.exit(f"native_stage: {lib} must contain exactly one supported non-Android unsafe-code lint")
+lines.remove(found[0])
 lib.write_text("\n".join(lines), encoding="utf-8")
 EOF
 
