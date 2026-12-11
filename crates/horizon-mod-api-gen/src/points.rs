@@ -762,7 +762,10 @@ pub(crate) fn stage_with_manifest(
     wire: &WireTypes,
 ) -> Result<(Staged, Vec<GamePoint>), String> {
     let (scanned, list) = scan(root)?;
-    let points = all_points(&scanned, &list, wire)?;
+    let mut points = all_points(&scanned, &list, wire)?;
+    // An older-format build can provide the functions its selected mods patch. Do not add
+    // replacement checks to unrelated game functions in that prepared base.
+    points.retain(|(_, found)| crate::pe_slots::allowed(&found.target()));
     let mut records = points
         .iter()
         .map(|(_, found)| point_record(found.clone()))

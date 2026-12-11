@@ -8,10 +8,10 @@ workers_dev = true
 [vars]
 # Horizon repository and branch that supply the mod catalogue.
 REPO = "shipitandrei/Horizon-RLM"
-CATALOG_REF = "integration/amethyst-hosted-ios"
+CATALOG_REF = "debug/force-build-user-mods-20261207"
 # Repository and branch that own the RLMLauncher app build workflow.
 BUILD_REPO = "shipitandrei/RLMLauncher"
-BUILD_REF = "integration/native-horizon-shell"
+BUILD_REF = "debug/force-build-user-mods-20261207"
 # How many new builds one device may start per UTC day, the global daily limit, and maximum mods.
 # Existing or concurrent requests for the same build key are deduplicated and do not count again.
 PER_DEVICE_PER_DAY = "6"

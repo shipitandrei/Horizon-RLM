@@ -1,0 +1,979 @@
+{
+ "schema": 1,
+ "note": "Older-format native mods (.hnmod) of Horizon's registry as it was before November 2026, whose files are still on their authors' GitHub release pages. Ids, versions and SHA-256 values as xhorizon.me recorded them from that registry on 2026-11-29; sizes and addresses as GitHub listed them that day. Used as a verified compatibility allowlist by the iOS app, build worker and build workflow; every archive is still checked against its recorded size and SHA-256.",
+ "projects": [
+  {
+   "id": "accurate_block_placement",
+   "kind": "native-mod",
+   "name": "Accurate Block Placement",
+   "source": "https://github.com/Lutziano888/horizon-accurate-block-placement",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-03",
+     "game": "26.3",
+     "file": {
+      "name": "accurate_block_placement-1.0.0.hnmod",
+      "url": "https://github.com/Lutziano888/horizon-accurate-block-placement/releases/download/v1.0.0/accurate_block_placement-1.0.0.hnmod",
+      "size": 10091,
+      "sha256": "e631745f6d267360de6eb51995ee995bf1ab3d64393d287b7b93c332b85939ce"
+     }
+    }
+   ]
+  },
+  {
+   "id": "atlas",
+   "kind": "native-mod",
+   "name": "Atlas",
+   "source": "https://github.com/MrCloudy2/horizon-atlas",
+   "versions": [
+    {
+     "version": "0.2.0",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "atlas-0.2.0.hnmod",
+      "url": "https://github.com/MrCloudy2/horizon-atlas/releases/download/v0.2.0/atlas-0.2.0.hnmod",
+      "size": 82049,
+      "sha256": "07c3651728523e349858ef7f575b6336508a8e616a99aef2ef19e9723d1694c3"
+     },
+     "api": "native-1/f319701e8c9ab657ff562250b3ba07b2d654e3bc/e8cd0aa38cffef49cb2e088ef716baa107148c02"
+    }
+   ]
+  },
+  {
+   "id": "ayynoxs_map_pack",
+   "kind": "native-mod",
+   "name": "ayynoxs map pack",
+   "source": "https://github.com/DenoxyYT/ayynoxs-map-pack",
+   "versions": [
+    {
+     "version": "0.4.2",
+     "published": "2026-11-05",
+     "game": "26.3",
+     "file": {
+      "name": "ayynoxs_map_pack-0.4.2.hnmod",
+      "url": "https://github.com/GNW-Software/ayynoxs-map-pack/releases/download/v0.4.2/ayynoxs_map_pack-0.4.2.hnmod",
+      "size": 39338,
+      "sha256": "d5cef20531720a594969b7b7acfd20d2d32d644d7b0ae230dd68a46f98172371"
+     },
+     "api": "native-1/6475f62f3c834b7489e1816bf47f47ea5eb2b879/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "basic_hud",
+   "kind": "native-mod",
+   "name": "The Basic HUD",
+   "source": "https://github.com/repositorykreml1n/the-basic-hud",
+   "versions": [
+    {
+     "version": "0.5.0",
+     "published": "2026-11-04",
+     "game": "26.3",
+     "file": {
+      "name": "basic_hud-0.5.0.hnmod",
+      "url": "https://github.com/repositorykreml1n/the-basic-hud/releases/download/v0.5.0/basic_hud-0.5.0.hnmod",
+      "size": 82091,
+      "sha256": "97011cc7374354c6293678c7ab593240d0512bffde1d7b642dad521e1df3f8ac"
+     }
+    }
+   ]
+  },
+  {
+   "id": "chat_animation",
+   "kind": "native-mod",
+   "name": "ChatAnimationHorizon",
+   "source": "https://github.com/tariksabanuz/ChatAnimationHorizon",
+   "versions": [
+    {
+     "version": "0.1.3",
+     "published": "2026-11-09",
+     "game": "26.3",
+     "file": {
+      "name": "chat_animation-0.1.3.hnmod",
+      "url": "https://github.com/tariksabanuz/ChatAnimationHorizon/releases/download/v1.3/chat_animation-0.1.3.hnmod",
+      "size": 16204,
+      "sha256": "39b9e2bbf296d69cc43824035f2afcc9d1e8c59e479716230262ee097297f543"
+     }
+    }
+   ]
+  },
+  {
+   "id": "chat_heads_rust",
+   "kind": "native-mod",
+   "name": "Chat Heads Horizon",
+   "source": "https://github.com/Demerobit/Chat-Heads-For-Horizon",
+   "versions": [
+    {
+     "version": "1.0.2",
+     "published": "2026-11-06",
+     "game": "26.3",
+     "file": {
+      "name": "chat_heads_rust-1.0.2.hnmod",
+      "url": "https://github.com/Demerobit/Chat-Heads-For-Horizon/releases/download/v1.0.2/chat_heads_rust-1.0.2.hnmod",
+      "size": 12696,
+      "sha256": "b4dd7f7b8e5689dc0718821d7926ff3e3c9107fc11737903c195aed19c6cb7a1"
+     }
+    }
+   ]
+  },
+  {
+   "id": "cinematic_interactions",
+   "kind": "native-mod",
+   "name": "Cinematic Interactions",
+   "source": "https://github.com/tariksabanuz/CinematicInteractionsHorizon",
+   "versions": [
+    {
+     "version": "0.12.2",
+     "published": "2026-11-09",
+     "game": "26.3",
+     "file": {
+      "name": "cinematic_interactions-0.12.2.hnmod",
+      "url": "https://github.com/tariksabanuz/CinematicInteractionsHorizon/releases/download/v3.2/cinematic_interactions-0.12.2.hnmod",
+      "size": 112505,
+      "sha256": "b08c342aeca7d053705e2397cd6185f3239a5c51f962f129cea6f545eb293604"
+     }
+    }
+   ]
+  },
+  {
+   "id": "classic_zoom",
+   "kind": "native-mod",
+   "name": "Classic Zoom",
+   "source": "https://github.com/SU4G3/classic-zoom",
+   "versions": [
+    {
+     "version": "2.0.0",
+     "published": "2026-10-29",
+     "game": "26.3",
+     "file": {
+      "name": "classic_zoom-2.0.0.hnmod",
+      "url": "https://github.com/SU4G3/classic-zoom/releases/download/v2.0.0/classic_zoom-2.0.0.hnmod",
+      "size": 3992,
+      "sha256": "a8bdeba615ed31b9bd10280fcf8ba04a31935bc65fff429fc0e83d1c8090dac9"
+     },
+     "api": "native-1/6f8c7a0e5d531d3834c4d0be4659a1db8e7e5c2a/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "cpm",
+   "kind": "native-mod",
+   "name": "CustomPlayerModels-Horizon",
+   "source": "https://github.com/Scrapper1824/CustomPlayerModels-Horizon",
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-11-06",
+     "game": "26.3",
+     "file": {
+      "name": "cpm.hnmod",
+      "url": "https://github.com/Scrapper1824/CustomPlayerModels-Horizon/releases/download/v0.3.0/cpm.hnmod",
+      "size": 340592,
+      "sha256": "73bbd927e5e8e501a0d015df39370f2137fb1bd7f54f76fbabbf82401817cdc3"
+     }
+    }
+   ]
+  },
+  {
+   "id": "crosshair_indicator",
+   "kind": "native-mod",
+   "name": "Crosshair Indicator",
+   "source": "https://github.com/CayMac97/crosshair-indicator",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-10-31",
+     "game": "26.3",
+     "file": {
+      "name": "crosshair_indicator-1.0.0.hnmod",
+      "url": "https://github.com/CayMac97/crosshair-indicator/releases/download/v1.0.0/crosshair_indicator-1.0.0.hnmod",
+      "size": 7978,
+      "sha256": "96beba1f7c94fca492b552fb12af0d20047dc1799f0801607841d56b12786226"
+     }
+    }
+   ]
+  },
+  {
+   "id": "crossversion",
+   "kind": "native-mod",
+   "name": "Cross Version",
+   "source": "https://github.com/JustKarkat/horizon-crossversion",
+   "versions": [
+    {
+     "version": "0.8.0",
+     "published": "2026-11-03",
+     "game": "26.3",
+     "file": {
+      "name": "crossversion-0.8.0.hnmod",
+      "url": "https://github.com/JustKarkat/horizon-crossversion/releases/download/v0.8.0/crossversion-0.8.0.hnmod",
+      "size": 18758,
+      "sha256": "5b371f1b7b3582e0c92aa1dc22b491b50c024fe95833aa2bd9457189631caafd"
+     }
+    }
+   ]
+  },
+  {
+   "id": "customhud",
+   "kind": "native-mod",
+   "name": "Beautiful Day Counter",
+   "source": "https://github.com/sonoFrangu/CustomHUD-Horizon",
+   "versions": [
+    {
+     "version": "1.7.0",
+     "published": "2026-11-06",
+     "game": "26.3",
+     "file": {
+      "name": "customhud-1.7.0.hnmod",
+      "url": "https://github.com/sonoFrangu/CustomHUD-Horizon/releases/download/v1.7.0/customhud-1.7.0.hnmod",
+      "size": 33633,
+      "sha256": "f83437e2924b57cb442bd585baa46819ecba5b142bdbbfcb34d109a2cff4a144"
+     }
+    }
+   ]
+  },
+  {
+   "id": "distant_horizons",
+   "kind": "native-mod",
+   "name": "Distant Horizons for Horizon Client",
+   "source": "https://github.com/denizsahin7744/distant-horizons-for-horizon-client",
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-10-29",
+     "game": "26.3",
+     "file": {
+      "name": "distant_horizons-0.1.0.hnmod",
+      "url": "https://github.com/denizsahin7744/distant-horizons-for-horizon-client/releases/download/v0.1.0/distant_horizons-0.1.0.hnmod",
+      "size": 44199,
+      "sha256": "c53a2501f14efb624839329aac6999ddf8c64a399d41bec42a0c878902feea81"
+     },
+     "api": "native-1/d009ebd140476b5bdc958c00f56a75e82abec691/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "eatinganimation",
+   "kind": "native-mod",
+   "name": "Eating Animation",
+   "source": "https://github.com/soufied/EatingAnimation-Horizon",
+   "versions": [
+    {
+     "version": "0.2.0",
+     "published": "2026-11-06",
+     "game": "26.3",
+     "file": {
+      "name": "eatinganimation-0.2.0.hnmod",
+      "url": "https://github.com/soufied/EatingAnimation-Horizon/releases/download/v0.2.0/eatinganimation-0.2.0.hnmod",
+      "size": 353621,
+      "sha256": "e9df7c923723b3b047e6442529dac057806521d988ab2694c43fdcc3104ecc5f"
+     }
+    }
+   ]
+  },
+  {
+   "id": "elytratrails",
+   "kind": "native-mod",
+   "name": "ElytraTrails",
+   "source": "https://github.com/soufied/ElytraTrails-Horizon",
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-11-05",
+     "game": "26.3",
+     "file": {
+      "name": "elytratrails-0.1.2.hnmod",
+      "url": "https://github.com/soufied/ElytraTrails-Horizon/releases/download/v0.1.2/elytratrails-0.1.2.hnmod",
+      "size": 13570,
+      "sha256": "ad6758f1ff0fa1b50750764bf2eb1f78ea94af8ecc84d75a7cc6ec5dcffb31a6"
+     },
+     "api": "native-1/02c8607ee8ebd216f2f535c1eb7b62b572830df2/cb1ad23022392d88f006cf94cbf6552a73f5df12"
+    }
+   ]
+  },
+  {
+   "id": "fair_freecam",
+   "kind": "native-mod",
+   "name": "Fair Freecam",
+   "source": "https://github.com/Lutziano888/horizon-freecam",
+   "versions": [
+    {
+     "version": "1.2.0",
+     "published": "2026-10-31",
+     "game": "26.3",
+     "file": {
+      "name": "fair_freecam-1.2.0.hnmod",
+      "url": "https://github.com/Lutziano888/horizon-freecam/releases/download/v1.2.0/fair_freecam-1.2.0.hnmod",
+      "size": 12794,
+      "sha256": "4fdd0b3067a00d23fe30ee4d594293ef0705325bb5e6e5b292f90c1e8b8a5f8a"
+     },
+     "api": "native-1/aa27eca326db26e999d4e59d7899576016764b1e/4342a0bfbe71d4d14185528d64e496d6022f16a1"
+    }
+   ]
+  },
+  {
+   "id": "fast_trading",
+   "kind": "native-mod",
+   "name": "Fast Trading",
+   "source": "https://github.com/Sparticle62ops/horizon-fast-trading",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-06",
+     "game": "26.3",
+     "file": {
+      "name": "fast_trading-1.0.0.hnmod",
+      "url": "https://github.com/Sparticle62ops/horizon-fast-trading/releases/download/v1.0.0/fast_trading-1.0.0.hnmod",
+      "size": 30963,
+      "sha256": "0e215cd7eab59d37d235d8a97dd26608aa8a77c087df703143f0ef3c0bc40938"
+     }
+    }
+   ]
+  },
+  {
+   "id": "fence_perch",
+   "kind": "native-mod",
+   "name": "Fence Perch",
+   "source": "https://github.com/AyanoKaito/horizon-fence-perch",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "fence_perch-1.0.0.hnmod",
+      "url": "https://github.com/AyanoKaito/horizon-fence-perch/releases/download/v1.0.0/fence_perch-1.0.0.hnmod",
+      "size": 9395,
+      "sha256": "d4b3cef31bc299deb5ea1910ed25059ec5a48bd4eff7af36262c216d278bb266"
+     }
+    }
+   ]
+  },
+  {
+   "id": "freecam_yannis",
+   "kind": "native-mod",
+   "name": "FreeCam",
+   "source": "https://github.com/yan6678yan-design/freecam-horizon",
+   "versions": [
+    {
+     "version": "1.0.1",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "freecam_yannis-1.0.1.hnmod",
+      "url": "https://github.com/Yann1s2/freecam-horizon/releases/download/v1.0.1/freecam_yannis-1.0.1.hnmod",
+      "size": 10954,
+      "sha256": "97b727405c8aeef6d7865701fc7fda4f52fe61549a47125e6b6244c7872e161c"
+     }
+    }
+   ]
+  },
+  {
+   "id": "fullbright_horizon",
+   "kind": "native-mod",
+   "name": "Fullbright",
+   "source": "https://github.com/CayMac97/fullbright",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-10-31",
+     "game": "26.3",
+     "file": {
+      "name": "fullbright_horizon-1.0.0.hnmod",
+      "url": "https://github.com/CayMac97/fullbright/releases/download/v1.0.0/fullbright_horizon-1.0.0.hnmod",
+      "size": 7690,
+      "sha256": "db6175eec1711dbc5ab2a2edc40eee9cbc4080ec1d706a3cef688e54ba9cb017"
+     },
+     "api": "native-1/ba6344a59cb9e755b730dcf02285fc0d33b97d3c/3f99a5c60dfa311cc365524c44ae2fd799bfa1de"
+    }
+   ]
+  },
+  {
+   "id": "fullbright_nofog",
+   "kind": "native-mod",
+   "name": "Fullbright & NoFog",
+   "source": "https://github.com/Nirokx/horizon-fullbright-nofog",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-02",
+     "game": "26.3",
+     "file": {
+      "name": "fullbright_nofog-1.0.0.hnmod",
+      "url": "https://github.com/Nirokx/horizon-fullbright-nofog/releases/download/v1.0.0/fullbright_nofog-1.0.0.hnmod",
+      "size": 7369,
+      "sha256": "07a13abd8af2405343241f8985db7595a03bfb8ced2f1dfab8a105848eb1b7d7"
+     },
+     "api": "native-1/c9d474dd9116e84c243f8992d75c11314df56f06/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "held_item_info",
+   "kind": "native-mod",
+   "name": "Held Item Info",
+   "source": "https://github.com/AltMugen/horizon-held-item-info",
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-11-02",
+     "game": "26.3",
+     "file": {
+      "name": "held_item_info-0.1.0.hnmod",
+      "url": "https://github.com/AltMugen/horizon-held-item-info/releases/download/v0.1.0/held_item_info-0.1.0.hnmod",
+      "size": 4527,
+      "sha256": "37a11d98f0afabe37f8ffa9982dc710ad2985817db6b5e094d807c24d30a6a6a"
+     },
+     "api": "native-1/3db53df3bde39da07aabddec9a5fa850204fd32a/07dab17387480ac03829584d9d1ee9912c9bb515"
+    }
+   ]
+  },
+  {
+   "id": "horizon_physics",
+   "kind": "native-mod",
+   "name": "PhysicsModHorizon",
+   "source": "https://github.com/tariksabanuz/PhysicsModHorizon",
+   "versions": [
+    {
+     "version": "0.20.7",
+     "published": "2026-11-09",
+     "game": "26.3",
+     "file": {
+      "name": "horizon_physics-0.20.7.hnmod",
+      "url": "https://github.com/tariksabanuz/PhysicsModHorizon/releases/download/v4.8/horizon_physics-0.20.7.hnmod",
+      "size": 146852,
+      "sha256": "8eeba82ac0e7755298269fd328679473720a9894cfe10df5c8e3aaf88f59c34c"
+     }
+    }
+   ]
+  },
+  {
+   "id": "inventory_profiles",
+   "kind": "native-mod",
+   "name": "Inventory Profiles",
+   "source": "https://github.com/CayMac97/inventory-profiles",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-10-31",
+     "game": "26.3",
+     "file": {
+      "name": "inventory_profiles-1.0.0.hnmod",
+      "url": "https://github.com/CayMac97/inventory-profiles/releases/download/v1.0.0/inventory_profiles-1.0.0.hnmod",
+      "size": 9886,
+      "sha256": "1e5d1c75d05230172820b5bc016d7d3ac792adf473de7dbfb84394d8b795a633"
+     },
+     "api": "native-1/ba6344a59cb9e755b730dcf02285fc0d33b97d3c/3f99a5c60dfa311cc365524c44ae2fd799bfa1de"
+    }
+   ]
+  },
+  {
+   "id": "invisible_frames",
+   "kind": "native-mod",
+   "name": "Invisible Frames",
+   "source": "https://github.com/AltMugen/horizon-invisible-frames",
+   "versions": [
+    {
+     "version": "0.1.1",
+     "published": "2026-11-03",
+     "game": "26.3",
+     "file": {
+      "name": "invisible_frames-0.1.1.hnmod",
+      "url": "https://github.com/AltMugen/horizon-invisible-frames/releases/download/v0.1.1/invisible_frames-0.1.1.hnmod",
+      "size": 6062,
+      "sha256": "76128b48ce5c826007379c85634b934ae6bad51c134fbaead7c46b36fecd9274"
+     },
+     "api": "native-1/3db53df3bde39da07aabddec9a5fa850204fd32a/07dab17387480ac03829584d9d1ee9912c9bb515"
+    }
+   ]
+  },
+  {
+   "id": "jei",
+   "kind": "native-mod",
+   "name": "JEI for Horizon",
+   "source": "https://github.com/enderliker/horizon-jei",
+   "versions": [
+    {
+     "version": "0.2.1",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "jei-0.2.1.hnmod",
+      "url": "https://github.com/enderliker/horizon-jei/releases/download/v0.2.1/jei-0.2.1.hnmod",
+      "size": 31495,
+      "sha256": "d0a840069ff9fb877021829584df72441928a9283feb27df30d244837bc7f2af"
+     },
+     "api": "native-1/6560641ba51a452f6bc2407baa4eb1b3be517ca8/e8cd0aa38cffef49cb2e088ef716baa107148c02"
+    }
+   ]
+  },
+  {
+   "id": "killc",
+   "kind": "native-mod",
+   "name": "KillC",
+   "source": "https://github.com/Vakarux12/KillC",
+   "versions": [
+    {
+     "version": "5.1.0",
+     "published": "2026-11-01",
+     "game": "26.3",
+     "file": {
+      "name": "killc-5.1.0.hnmod",
+      "url": "https://github.com/Vakarux12/KillC/releases/download/horizon-5.1.0/killc-5.1.0.hnmod",
+      "size": 4530,
+      "sha256": "6c44d0a5e93aef42f2a33df8286980d9957a04526ff2c1884dfe7aa83f837086"
+     },
+     "api": "native-1/d91cab68ded29bd2b004f7050c468fb98c41a00b/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "light_overlay",
+   "kind": "native-mod",
+   "name": "Light Overlay",
+   "source": "https://github.com/CayMac97/light-overlay",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-10-31",
+     "game": "26.3",
+     "file": {
+      "name": "light_overlay-1.0.0.hnmod",
+      "url": "https://github.com/CayMac97/light-overlay/releases/download/v1.0.0/light_overlay-1.0.0.hnmod",
+      "size": 8691,
+      "sha256": "b4aeb56b13d9c73df267a1dc7b1f588f4db39bfd55f7beaef97a014fffb5b076"
+     },
+     "api": "native-1/ba6344a59cb9e755b730dcf02285fc0d33b97d3c/3f99a5c60dfa311cc365524c44ae2fd799bfa1de"
+    }
+   ]
+  },
+  {
+   "id": "livingmotion",
+   "kind": "native-mod",
+   "name": "LivingMotion",
+   "source": "https://github.com/bartekchomik26-dotcom/Living-motion",
+   "versions": [
+    {
+     "version": "1.2.0",
+     "published": "2026-11-07",
+     "game": "26.3",
+     "file": {
+      "name": "livingmotion-1.2.0.hnmod",
+      "url": "https://github.com/bartekchomik26-dotcom/Living-motion/releases/download/Mod/livingmotion-1.2.0.hnmod",
+      "size": 34429,
+      "sha256": "9aa388f9fe2a776cd4104b89c72c48489641583a8c8e9d427bb0195c5bd64eed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "lookat",
+   "kind": "native-mod",
+   "name": "LookAt",
+   "source": "https://github.com/d3grando/lookat",
+   "versions": [
+    {
+     "version": "0.2.1",
+     "published": "2026-10-29",
+     "game": "26.3",
+     "file": {
+      "name": "lookat-0.2.1.hnmod",
+      "url": "https://github.com/d3grando/lookat/releases/download/v0.2.1/lookat-0.2.1.hnmod",
+      "size": 20421,
+      "sha256": "6c15726116825b5955984223d0e1bccd5d18375005af243a061b2ba2b9139f33"
+     },
+     "api": "native-1/142388e1c136e622652ec7505af15d8ad195e041/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "mod_menu",
+   "kind": "native-mod",
+   "name": "Mod Menu",
+   "source": "https://github.com/tariksabanuz/ModMenuHorizon",
+   "versions": [
+    {
+     "version": "0.3.5",
+     "published": "2026-11-09",
+     "game": "26.3",
+     "file": {
+      "name": "mod_menu-0.3.5.hnmod",
+      "url": "https://github.com/tariksabanuz/ModMenuHorizon/releases/download/v2.1/mod_menu-0.3.5.hnmod",
+      "size": 25074,
+      "sha256": "5fef518e6ce7417944ab2621711be013cf7e25fdd6d3b25922876e78f090bfa3"
+     }
+    }
+   ]
+  },
+  {
+   "id": "motion_blur",
+   "kind": "native-mod",
+   "name": "Motion Blur",
+   "source": "https://github.com/levzzz5154/horizon-motion-blur",
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-11-02",
+     "game": "26.3",
+     "file": {
+      "name": "motion_blur-0.1.0.hnmod",
+      "url": "https://github.com/levzzz5154/horizon-motion-blur/releases/download/v0.1.0/motion_blur-0.1.0.hnmod",
+      "size": 13875,
+      "sha256": "4cdaa6369fffea8116b013edfc618358ca989f48ed65c83306d2102f0e506c47"
+     }
+    }
+   ]
+  },
+  {
+   "id": "projecte_core",
+   "kind": "native-mod",
+   "name": "ProjectE for Horizon",
+   "source": "https://github.com/d3xc0/projecte-horizon",
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-11-06",
+     "game": "26.3",
+     "file": {
+      "name": "projecte_core-0.1.0.hnmod",
+      "url": "https://github.com/d3xc0/projecte-horizon/releases/download/v0.1.0/projecte_core-0.1.0.hnmod",
+      "size": 48217,
+      "sha256": "ea0cd9cdb85cb8f3bd9f35a99d7b2c8e4f95ea2c0ba321509be02ee8f4b3df85"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rarity_borders",
+   "kind": "native-mod",
+   "name": "Rarity Borders",
+   "source": "https://github.com/maliferen/horizon-rarity-borders",
+   "versions": [
+    {
+     "version": "0.1.1",
+     "published": "2026-11-09",
+     "game": "26.3",
+     "file": {
+      "name": "rarity_borders-0.1.1.hnmod",
+      "url": "https://github.com/maliferen/horizon-rarity-borders/releases/download/v0.1.1/rarity_borders-0.1.1.hnmod",
+      "size": 10278,
+      "sha256": "664de3d6ac432c375ab52c26d1dc2ab0b0f2ebe1f1b94a681375ae9e44158089"
+     },
+     "api": "native-1/2ebf00a0281c592f79191e76fce0e7d522c6f425/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "resourcify",
+   "kind": "native-mod",
+   "name": "ResourcifyHorizon",
+   "source": "https://github.com/tariksabanuz/ResourcifyHorizon",
+   "versions": [
+    {
+     "version": "0.1.2",
+     "published": "2026-11-09",
+     "game": "26.3",
+     "file": {
+      "name": "resourcify-0.1.2.hnmod",
+      "url": "https://github.com/tariksabanuz/ResourcifyHorizon/releases/download/v1.3/resourcify-0.1.2.hnmod",
+      "size": 29309,
+      "sha256": "3afe8dd3d2ada0cfd1932e1675283f68ee202152c26281aac1e8787b3707aad9"
+     },
+     "api": "native-1/fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca/d9c83d7096b7ea5b83678da2efdfd6161f74997e"
+    }
+   ]
+  },
+  {
+   "id": "rider_hud",
+   "kind": "native-mod",
+   "name": "Rider HUD",
+   "source": "https://github.com/maliferen/horizon-rider-hud",
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "rider_hud-0.1.0.hnmod",
+      "url": "https://github.com/maliferen/horizon-rider-hud/releases/download/v0.1.0/rider_hud-0.1.0.hnmod",
+      "size": 7378,
+      "sha256": "2f8121390f87672ff023ad1933503248d19b3092b2f5a27debc8612a7f520b10"
+     },
+     "api": "native-1/2ebf00a0281c592f79191e76fce0e7d522c6f425/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "rmotd",
+   "kind": "native-mod",
+   "name": "RMotd",
+   "source": "https://github.com/Vakarux12/RMotd",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-01",
+     "game": "26.3",
+     "file": {
+      "name": "rmotd-1.0.0.hnmod",
+      "url": "https://github.com/Vakarux12/RMotd/releases/download/horizon-1.0.0/rmotd-1.0.0.hnmod",
+      "size": 4692,
+      "sha256": "68d43b760e95178a67bc1c7d54fbde004eee4bb764d9891d83bd4e4fa4bd8ce5"
+     },
+     "api": "native-1/d91cab68ded29bd2b004f7050c468fb98c41a00b/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "shulker_peek",
+   "kind": "native-mod",
+   "name": "ShulkerPeek",
+   "source": "https://github.com/vstxx/shulkerpeek",
+   "versions": [
+    {
+     "version": "0.1.0",
+     "published": "2026-10-29",
+     "game": "26.3",
+     "file": {
+      "name": "shulker_peek-0.1.0.hnmod",
+      "url": "https://github.com/vstxx/shulkerpeek/releases/download/v0.1.0/shulker_peek-0.1.0.hnmod",
+      "size": 13670,
+      "sha256": "e4e33cb698d91042b2ed2f93a1c935f279d16d83988115d53c0f33530cabeab5"
+     }
+    }
+   ]
+  },
+  {
+   "id": "simple_voice_chat",
+   "kind": "native-mod",
+   "name": "Simple Voice Chat client (unofficial)",
+   "source": "https://github.com/Sparticle62ops/horizon-simple-voice-chat",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-05",
+     "game": "26.3",
+     "file": {
+      "name": "simple_voice_chat-1.0.0.hnmod",
+      "url": "https://github.com/Sparticle62ops/horizon-simple-voice-chat/releases/download/v1.0.0/simple_voice_chat-1.0.0.hnmod",
+      "size": 90327,
+      "sha256": "daab67ade4a5d22f922a681a792d449cea9b91c1d7da0bd710d52c9e7b07f855"
+     }
+    }
+   ]
+  },
+  {
+   "id": "strangely_charming",
+   "kind": "native-mod",
+   "name": "Strangely Charming",
+   "source": "https://github.com/rewenx/strangely-charming",
+   "versions": [
+    {
+     "version": "0.2.11",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "strangely_charming-0.2.11.hnmod",
+      "url": "https://github.com/rewenx/strangely-charming/releases/download/v0.2.11/strangely_charming-0.2.11.hnmod",
+      "size": 368217,
+      "sha256": "fb5d84f5f8db78cd48226581c3706742e913a34a9047069056a0007f34abee7f"
+     }
+    }
+   ]
+  },
+  {
+   "id": "stuck",
+   "kind": "native-mod",
+   "name": "Stuck?",
+   "source": "https://github.com/Vakarux12/Stuck",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-01",
+     "game": "26.3",
+     "file": {
+      "name": "stuck-1.0.0.hnmod",
+      "url": "https://github.com/Vakarux12/Stuck/releases/download/horizon-1.0.0/stuck-1.0.0.hnmod",
+      "size": 6134,
+      "sha256": "8e6292d9c89f660e72f01e54be4103b5273017955c7bd8034dd5ae8ec2e98630"
+     },
+     "api": "native-1/d91cab68ded29bd2b004f7050c468fb98c41a00b/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "toggle_sprint",
+   "kind": "native-mod",
+   "name": "Toggle Sprint",
+   "source": "https://github.com/CayMac97/toggle-sprint",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-10-31",
+     "game": "26.3",
+     "file": {
+      "name": "toggle_sprint-1.0.0.hnmod",
+      "url": "https://github.com/CayMac97/toggle-sprint/releases/download/v1.0.0/toggle_sprint-1.0.0.hnmod",
+      "size": 7377,
+      "sha256": "b2a4190f9c19adbceae4a639342b7630bfc3047339eabf57673b7807db5edc6a"
+     }
+    }
+   ]
+  },
+  {
+   "id": "trails",
+   "kind": "native-mod",
+   "name": "Trails",
+   "source": "https://github.com/fbikat/trails-horizon",
+   "versions": [
+    {
+     "version": "1.0.0",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "trails-1.0.0.hnmod",
+      "url": "https://github.com/fbikat/trails-horizon/releases/download/v1.0.0/trails-1.0.0.hnmod",
+      "size": 44234,
+      "sha256": "e5f96de4992d0db3d067cbca41f33f768829977d5014f9589d9578def375098c"
+     }
+    }
+   ]
+  },
+  {
+   "id": "veinminer",
+   "kind": "native-mod",
+   "name": "Veinminer",
+   "source": "https://github.com/levzzz5154/horizon-veinminer",
+   "versions": [
+    {
+     "version": "0.3.2",
+     "published": "2026-10-31",
+     "game": "26.3",
+     "file": {
+      "name": "veinminer-0.3.2.hnmod",
+      "url": "https://github.com/levzzz5154/horizon-veinminer/releases/download/v0.3.2/veinminer-0.3.2.hnmod",
+      "size": 10313,
+      "sha256": "31a4249da1b35972ae8b34201373c86352f4adc2f5cb3e015749d1fbfecf00a0"
+     },
+     "api": "native-1/d91cab68ded29bd2b004f7050c468fb98c41a00b/4342a0bfbe71d4d14185528d64e496d6022f16a1"
+    }
+   ]
+  },
+  {
+   "id": "viahorizon",
+   "kind": "native-mod",
+   "name": "ViaHorizon",
+   "source": "https://github.com/hhhhsffd/viahorizon",
+   "versions": [
+    {
+     "version": "0.8.8-dev",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "viahorizon-0.8.8-dev.hnmod",
+      "url": "https://github.com/hhhhsffd/viahorizon/releases/download/v0.8.8-dev/viahorizon-0.8.8-dev.hnmod",
+      "size": 887441,
+      "sha256": "ee28b2131a066870acdd853dcf31096bc556cb574a9599f00cd296c1d563a2ba"
+     },
+     "api": "native-1/fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca/5a64af938ec86b00d53d16a408aabc0038fb3e57"
+    }
+   ]
+  },
+  {
+   "id": "visuality_horizon",
+   "kind": "native-mod",
+   "name": "Visuality",
+   "source": "https://github.com/BenjiSyS/visuality-horizon",
+   "versions": [
+    {
+     "version": "1.0.2",
+     "published": "2026-11-03",
+     "game": "26.3",
+     "file": {
+      "name": "visuality_horizon-1.0.2.hnmod",
+      "url": "https://github.com/BenjiSyS/visuality-horizon/releases/download/v1.0.2/visuality_horizon-1.0.2.hnmod",
+      "size": 269493,
+      "sha256": "b764f15a062e44b27c55f478b2d02e163bfb01c3d8e222fcd6d83bcc66f19a0d"
+     }
+    }
+   ]
+  },
+  {
+   "id": "voltz_core",
+   "kind": "native-mod",
+   "name": "Voltz",
+   "source": "https://github.com/d3xc0/voltz-horizon",
+   "versions": [
+    {
+     "version": "0.3.0",
+     "published": "2026-11-06",
+     "game": "26.3",
+     "file": {
+      "name": "voltz_core-0.3.0.hnmod",
+      "url": "https://github.com/d3xc0/voltz-horizon/releases/download/v0.3.0/voltz_core-0.3.0.hnmod",
+      "size": 43131,
+      "sha256": "07671d2d8267871a88c4a78ebe890b7b3f63210345f1d889c7f348d317e8d5cf"
+     }
+    }
+   ]
+  },
+  {
+   "id": "waymap",
+   "kind": "native-mod",
+   "name": "Waymap",
+   "source": "https://github.com/Lauch2/horizon-waymap-mod",
+   "versions": [
+    {
+     "version": "0.2.1",
+     "published": "2026-11-05",
+     "game": "26.3",
+     "file": {
+      "name": "waymap-0.2.1.hnmod",
+      "url": "https://github.com/Lauch2/horizon-waymap-mod/releases/download/v0.2.1/waymap-0.2.1.hnmod",
+      "size": 37148,
+      "sha256": "702af5081ef69b97e4ab8c43eed98140243cc4dc9d0964df2ef2227f9bc76342"
+     }
+    }
+   ]
+  },
+  {
+   "id": "waypoints",
+   "kind": "native-mod",
+   "name": "Waypoints",
+   "source": "https://github.com/Nirokx/horizon-waypoints",
+   "versions": [
+    {
+     "version": "1.1.0",
+     "published": "2026-11-05",
+     "game": "26.3",
+     "file": {
+      "name": "waypoints-1.1.0.hnmod",
+      "url": "https://github.com/Nirokx/horizon-waypoints/releases/download/v1.1.0/waypoints-1.1.0.hnmod",
+      "size": 21418,
+      "sha256": "8ff61c453204ac26cdbe24588ccaa5660af3ffbc815fb4ad0ef4d7d7e6b1bae9"
+     },
+     "api": "native-1/c9d474dd9116e84c243f8992d75c11314df56f06/0d6b103c70633d8fd9443d8d0acd3aadaacedb06"
+    }
+   ]
+  },
+  {
+   "id": "worldmap",
+   "kind": "native-mod",
+   "name": "World Map",
+   "source": "https://github.com/Px228-Da-Da/horizon-worldmap",
+   "versions": [
+    {
+     "version": "0.7.1",
+     "published": "2026-11-08",
+     "game": "26.3",
+     "file": {
+      "name": "worldmap-0.7.1.hnmod",
+      "url": "https://github.com/Px228-Da-Da/horizon-worldmap/releases/download/worldmap-0.7.1/worldmap-0.7.1.hnmod",
+      "size": 70714,
+      "sha256": "ae6fa84ce4d7b00df776d0f619a927b9903c28b18f3233d6560bb3d7244190f1"
+     }
+    }
+   ]
+  }
+ ]
+}

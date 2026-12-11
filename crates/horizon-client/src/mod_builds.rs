@@ -20,6 +20,11 @@ const BUILT_WITH: Option<&str> = option_env!("HORIZON_MOD_BUILDS_URL");
 /// compiled against this source's mod API.
 const BUILDABLE: &str = include_str!("../../../packaging/ios/catalog-buildable.json");
 
+/// Preserved registry entries for native mixin bundles removed from the live registry. The
+/// app only offers a legacy bundle for building when its exact id and version are listed here;
+/// the build workflow still verifies the downloaded archive's size and SHA-256.
+const LEGACY: &str = include_str!("../../../packaging/ios/registry/older.json");
+
 /// The catalogue source for this build. RLMLauncher sets these to its exact Horizon checkout;
 /// other release builds fall back to the repository that publishes their releases.
 const CATALOG_REPOSITORY: &str = match option_env!("HORIZON_IOS_REPO") {
@@ -124,6 +129,63 @@ pub fn buildable_known() -> &'static std::collections::BTreeSet<String> {
         .unwrap_or_else(|| OWN.get_or_init(|| buildable_in(BUILDABLE, None).unwrap_or_default().1))
 }
 
+/// The archived older-format native mods the iOS build pipeline can fetch, by id and exact
+/// versions. This is a candidate list, not a promise that every mod compiles against this fork:
+/// the source adapter and compiler remain the final compatibility checks.
+fn legacy_buildable_in(
+    text: &str,
+) -> Option<std::collections::BTreeMap<String, std::collections::BTreeSet<String>>> {
+    let registry: serde_json::Value = serde_json::from_str(text).ok()?;
+    let projects = registry["projects"].as_array()?;
+    let mut mods = std::collections::BTreeMap::new();
+    for project in projects {
+        if project["kind"].as_str()? != "native-mod" {
+            continue;
+        }
+        let id = project["id"].as_str()?;
+        if !names_a_legacy_mod(id, "0") {
+            continue;
+        }
+        let versions = project["versions"].as_array()?;
+        let accepted: std::collections::BTreeSet<String> = versions
+            .iter()
+            .filter(|version| {
+                version["game"] == "26.3"
+                    && version["file"]["name"]
+                        .as_str()
+                        .is_some_and(|name| name.ends_with(".hnmod"))
+                    && version["file"]["url"]
+                        .as_str()
+                        .is_some_and(|url| {
+                            url.starts_with("https://github.com/") && url.contains("/releases/download/")
+                        })
+                    && version["file"]["sha256"]
+                        .as_str()
+                        .is_some_and(|sha| {
+                            sha.len() == 64 && sha.bytes().all(|b| b.is_ascii_hexdigit())
+                        })
+                    && version["file"]["size"].as_u64().is_some_and(|size| size > 0)
+            })
+            .filter_map(|version| version["version"].as_str().map(str::to_owned))
+            .filter(|version| names_a_legacy_mod(id, version))
+            .collect();
+        if !accepted.is_empty() {
+            mods.insert(id.to_owned(), accepted);
+        }
+    }
+    Some(mods)
+}
+
+static LEGACY_LIST: std::sync::OnceLock<
+    std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+> = std::sync::OnceLock::new();
+
+/// The older-format registry list the app carries, without a network request.
+pub fn legacy_buildable_known(
+) -> &'static std::collections::BTreeMap<String, std::collections::BTreeSet<String>> {
+    LEGACY_LIST.get_or_init(|| legacy_buildable_in(LEGACY).unwrap_or_default())
+}
+
 /// The most mods a build takes (the service's own limit is its to change; this is the app's).
 pub const MOST_MODS: usize = 24;
 
@@ -169,6 +231,21 @@ pub fn names_a_mod(id: &str, version: &str) -> bool {
     id_ok && version_ok
 }
 
+/// The legacy registry also has ids with hyphens; its workflow accepts the same version grammar.
+pub fn names_a_legacy_mod(id: &str, version: &str) -> bool {
+    let id_ok = (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'))
+        && id.as_bytes()[0].is_ascii_alphanumeric();
+    let version_ok = (1..=32).contains(&version.len())
+        && version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'+' | b'_' | b'-'))
+        && version.as_bytes()[0].is_ascii_alphanumeric();
+    id_ok && version_ok
+}
+
 /// `id@version`, as a request names a mod.
 pub fn named(id: &str, version: &str) -> String {
     format!("{id}@{version}")
@@ -180,8 +257,14 @@ pub fn id_of(named: &str) -> &str {
 }
 
 /// The body of the request for a build.
-pub fn request(tag: &str, mods: &[String], device: &str) -> String {
-    serde_json::json!({ "tag": tag, "mods": mods, "device": device }).to_string()
+pub fn request(tag: &str, mods: &[String], native_mods: &[String], device: &str) -> String {
+    serde_json::json!({
+        "tag": tag,
+        "mods": mods,
+        "native_mods": native_mods,
+        "device": device
+    })
+    .to_string()
 }
 
 /// The body of the request to stop a build this device started (`/v1/build/<key>/cancel`): the
@@ -282,6 +365,9 @@ pub struct Pending {
     pub tag: String,
     /// Its mods (`id@version`), sorted.
     pub mods: Vec<String>,
+    /// Older-format native mixin mods (`id@version`), sorted; absent in earlier pending files.
+    #[serde(default)]
+    pub native_mods: Vec<String>,
     /// When it was asked for (seconds since 1970).
     pub asked: u64,
     /// Its key, once the service gave it.
@@ -375,10 +461,16 @@ mod tests {
         assert_eq!(tag(Edition::Standard, "1"), "v1.0.0");
         assert_eq!(tag(Edition::SharedWorlds, "1.1.0"), "v1.1.0-shared-worlds");
         assert_eq!(tag(Edition::SharedWorlds, "1.0"), "v1.0.0-shared-worlds");
-        let body = request("v1.1.0", &["zoom@1.0.0".into()], &"a".repeat(32));
+        let body = request(
+            "v1.1.0",
+            &["zoom@1.0.0".into()],
+            &["viahorizon@0.8.8-dev".into()],
+            &"a".repeat(32),
+        );
         let read: serde_json::Value = serde_json::from_str(&body).unwrap();
         assert_eq!(read["tag"], "v1.1.0");
         assert_eq!(read["mods"][0], "zoom@1.0.0");
+        assert_eq!(read["native_mods"][0], "viahorizon@0.8.8-dev");
         assert_eq!(read["device"].as_str().unwrap().len(), 32);
     }
 
@@ -386,6 +478,8 @@ mod tests {
     fn only_what_the_service_takes_is_named() {
         assert!(names_a_mod("zoom", "1.0.0"));
         assert!(names_a_mod("coords_hud", "3.0.0-beta+1"));
+        assert!(names_a_legacy_mod("simple_voice_chat", "1.0.0"));
+        assert!(names_a_legacy_mod("mod-with-dashes", "0.1.0"));
         assert_eq!(named("zoom", "1.0.0"), "zoom@1.0.0");
         assert_eq!(id_of("zoom@1.0.0"), "zoom");
         for (id, version) in [
@@ -500,6 +594,27 @@ mod tests {
         assert!(buildable_in(text, Some("starling-0.10.0")).is_none());
         assert!(buildable_in("<html>", None).is_none());
         assert!(buildable_in(r#"{"engine":"x"}"#, None).is_none());
+    }
+
+    #[test]
+    fn the_legacy_registry_only_allows_hnmods_with_verified_file_metadata() {
+        let list = r#"{"projects":[
+            {"id":"simple_voice_chat","kind":"native-mod","versions":[
+                {"version":"1.0.0","game":"26.3","file":{"name":"voice.hnmod","url":"https://github.com/a/b/releases/download/v1/voice.hnmod","size":12,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+                {"version":"2.0.0","game":"26.3","file":{"name":"voice.hmod","url":"https://github.com/a/b/releases/download/v2/voice.hmod","size":12,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+            ]},
+            {"id":"other","kind":"mod","versions":[{"version":"1","game":"26.3","file":{"name":"other.hnmod","url":"https://github.com/a/b/releases/download/v1/other.hnmod","size":12,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}
+        ]}"#;
+        let mods = legacy_buildable_in(list).unwrap();
+        assert_eq!(
+            mods["simple_voice_chat"].iter().cloned().collect::<Vec<_>>(),
+            vec!["1.0.0".to_owned()]
+        );
+        assert!(!mods.contains_key("other"));
+        assert!(legacy_buildable_in("<html>").is_none());
+        let real = legacy_buildable_known();
+        assert!(real.contains_key("viahorizon"));
+        assert!(real.contains_key("simple_voice_chat"));
     }
 
     #[test]

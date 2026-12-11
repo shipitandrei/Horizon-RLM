@@ -33,6 +33,18 @@ wit-parser = "0.261"
 name = "horizon-stage"
 path = "src/bin/horizon-stage.rs"
 
+[[bin]]
+name = "horizon-materialize"
+path = "src/bin/horizon-materialize.rs"
+
+[[bin]]
+name = "horizon-pe-patch"
+path = "src/bin/horizon-pe-patch.rs"
+
+[[bin]]
+name = "horizon-pe-widen"
+path = "src/bin/horizon-pe-widen.rs"
+
 [dev-dependencies]
 tempfile = "3.27.0"
 

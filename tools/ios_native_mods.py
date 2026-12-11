@@ -50,7 +50,12 @@ def older_format(version):
 
 
 def native(index):
-    """The registry's native mods in the older format with a version for this game, by id."""
+    """Older-format native mods from the live index plus the preserved pre-removal registry.
+
+    The live index remains authoritative when it still publishes an .hnmod. `older.json` is the
+    immutable compatibility snapshot for packages removed from the live registry; every download
+    still has to match its recorded size and SHA-256.
+    """
     out = {}
     for project in index.get("projects", []):
         if project.get("kind") != "native-mod":
@@ -61,7 +66,27 @@ def native(index):
             if v.get("game") == GAME and not v.get("revoked") and older_format(v)
         ]
         if versions:
-            out[project["id"]] = (project, versions[0])
+            out[project["id"]] = (project, versions)
+    archived = REPO / "packaging/ios/registry/older.json"
+    if archived.is_file():
+        snapshot = json.loads(archived.read_text(encoding="utf-8"))
+        for project in snapshot.get("projects", []):
+            versions = [
+                v for v in project.get("versions", [])
+                if v.get("game") == GAME and not v.get("revoked") and older_format(v)
+            ]
+            if versions:
+                current = out.get(project["id"])
+                if current is None:
+                    out[project["id"]] = (project, versions)
+                else:
+                    # Prefer live metadata for the same exact version, but retain archived
+                    # versions too: the app and worker may offer a version removed from the live
+                    # index, and staging must still be able to fetch that exact archived package.
+                    live_project, live_versions = current
+                    known = {v.get("version") for v in live_versions}
+                    merged = live_versions + [v for v in versions if v.get("version") not in known]
+                    out[project["id"]] = (live_project, merged)
     return out
 
 
@@ -145,22 +170,31 @@ def fetch(index, out, ids):
     ids = sorted(set(ids))
     if len(ids) > MAX_MODS:
         raise SystemExit(f"{len(ids)} mods: at most {MAX_MODS} go in one build")
-    for mod in ids:
+    for requested in ids:
+        mod, separator, requested_version = requested.partition("@")
         try:
-            if not ID.match(mod):
-                raise Refused("not a mod id")
+            if not ID.match(mod) or (separator and not requested_version):
+                raise Refused("not a mod id or id@version")
             own = REPO / "native-mods" / mod / "mixins" / mod
             dest = bundles / mod
             if (own / "horizon-mixin.toml").is_file():
                 shutil.copytree(own, dest, symlinks=False)
-                report["fetched"].append({"id": mod, "version": version_of(dest), "from": "native-mods/"})
+                actual = version_of(dest)
+                if requested_version and requested_version != actual:
+                    shutil.rmtree(dest, ignore_errors=True)
+                    raise Refused(f"the bundled version is {actual}, not {requested_version}")
+                report["fetched"].append({"id": mod, "version": actual, "from": "native-mods/"})
                 continue
             if mod not in registry:
                 raise Refused(
                     f"not in native-mods/, and no older-format native mod of the registry for {GAME}"
                     " (a catalog mod goes in ios.yml's catalog_mods instead)"
                 )
-            project, version = registry[mod]
+            project, versions = registry[mod]
+            version = next((v for v in versions if not requested_version or v.get("version") == requested_version), None)
+            if version is None:
+                available = ", ".join(v.get("version", "?") for v in versions)
+                raise Refused(f"no version {requested_version}; available: {available}")
             file = version["file"]
             data = download(file["url"], int(file["size"]), file["sha256"])
             archive = out / f".{mod}.hnmod"
@@ -173,9 +207,13 @@ def fetch(index, out, ids):
                 target = dest / rest
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(content)
+            actual_version = version_of(dest)
+            if actual_version != version["version"]:
+                shutil.rmtree(dest, ignore_errors=True)
+                raise Refused(f"the bundle says version {actual_version}, not {version['version']}")
             report["fetched"].append({
                 "id": mod,
-                "version": version["version"],
+                "version": actual_version,
                 "name": project.get("name", mod),
                 "from": "registry",
                 "sha256": file["sha256"],
@@ -219,8 +257,9 @@ def main():
         own = sorted(p.name for p in (REPO / "native-mods").iterdir() if (p / "mixins").is_dir())
         for mod in own:
             print(f"{mod}\tnative-mods/")
-        for mod, (project, version) in sorted(native(index).items()):
+        for mod, (project, versions) in sorted(native(index).items()):
             if mod not in own:
+                version = versions[0]
                 summary = " ".join(str(project.get("summary", "")).split())
                 print(f"{mod}\t{project.get('name', mod)} {version['version']}\t{summary}")
     else:

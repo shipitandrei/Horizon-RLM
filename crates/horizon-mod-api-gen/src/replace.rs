@@ -1063,6 +1063,11 @@ pub fn stage(root: &Path) -> Result<Staged, String> {
             }
             let mut found = Vec::new();
             functions(&file.module, items, &traits, &types, &mut found);
+            // Only the game crate's functions are selected by HORIZON_PE_SLOTS. Lower crates
+            // keep their explicit #[replaceable] slots because the game arms those by name.
+            if !krate.marked_only {
+                found.retain(|found| crate::pe_slots::allowed(&found.target()));
+            }
             if krate.marked_only {
                 found.retain(|found| {
                     let target = source::plain_path(&found.target());
@@ -1093,7 +1098,10 @@ pub fn stage(root: &Path) -> Result<Staged, String> {
             krate.lib.display()
         );
         if !krate.marked_only {
-            debug_assert_eq!(counts.get("eligible").copied().unwrap_or_default(), count);
+            debug_assert!(
+                crate::pe_slots::limited()
+                    || counts.get("eligible").copied().unwrap_or_default() == count
+            );
             eprintln!(
                 "replacement exclusions (first rule, module-scope definitions): {}",
                 serde_json::to_string(&counts).expect("static string counts serialize")

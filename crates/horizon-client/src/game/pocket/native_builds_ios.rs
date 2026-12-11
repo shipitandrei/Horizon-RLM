@@ -191,22 +191,48 @@ fn built_catalog_mods() -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The older-format mixin mods this app was built with, excluding the edition's own bundled
+/// mods. The selected legacy packages are recorded in `native-mods.json` by the build workflow.
+fn built_legacy_mods() -> BTreeMap<String, String> {
+    let info: Value = std::env::current_exe()
+        .ok()
+        .and_then(|exe| std::fs::read_to_string(exe.with_file_name(BUILD_INFO[0])).ok())
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    info["mods"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| {
+            let id = m["id"].as_str()?;
+            let version = m["version"].as_str()?;
+            mod_builds::legacy_buildable_known()
+                .get(id)
+                .is_some_and(|versions| versions.contains(version))
+                .then(|| (id.to_owned(), version.to_owned()))
+        })
+        .collect()
+}
+
 /// Whether this app is a release of this port's own repository as it came: not built in a
 /// player's fork, and with no mods beyond its edition's. Only such an app is updated by
 /// installing the next release over it (game/starling/update_offer.rs): a release has no catalog
 /// mods.
 pub(super) fn official_build() -> bool {
-    REPO == horizon_client::ios_releases::REPOSITORY && built_catalog_mods().is_empty()
+    REPO == horizon_client::ios_releases::REPOSITORY
+        && built_catalog_mods().is_empty()
+        && built_legacy_mods().is_empty()
 }
 
-/// The catalog mods in the `horizon-native-mods` folder that are turned on, by id with their
-/// version, and the ids of those there that no build takes: the older bundles, and the catalog's
-/// mods that are not on the list of those a build takes (`mod_builds::buildable`: they change the
-/// game's own source, or don't compile against this engine). The catalog leaves those off its
-/// shelf, and a file comes into the folder other ways too.
-fn folder_mods_on(off: &BTreeSet<String>) -> (BTreeMap<String, String>, Vec<String>) {
+/// The installed native packages turned on in `horizon-native-mods`: modern flat packages and
+/// archived `.hnmod` bundles with an exact version in the preserved registry. Unknown or
+/// unsupported packages are returned separately and are never sent to the build service.
+fn folder_mods_on(
+    off: &BTreeSet<String>,
+) -> (BTreeMap<String, String>, BTreeMap<String, String>, Vec<String>) {
     let folder = Game::game_dir().join(horizon_client::mod_list::NATIVE_DIR);
     let mut on = BTreeMap::new();
+    let mut legacy = BTreeMap::new();
     let mut untaken = Vec::new();
     let files = std::fs::read_dir(folder)
         .map(|d| d.flatten().map(|e| e.path()).collect::<Vec<_>>())
@@ -231,11 +257,18 @@ fn folder_mods_on(off: &BTreeSet<String>) -> (BTreeMap<String, String>, Vec<Stri
             {
                 on.insert(found.id().to_owned(), found.version().to_owned());
             }
+            Any::Legacy(_)
+                if mod_builds::names_a_legacy_mod(found.id(), found.version())
+                    && mod_builds::legacy_buildable_known().get(found.id())
+                        .is_some_and(|versions| versions.contains(found.version())) =>
+            {
+                legacy.insert(found.id().to_owned(), found.version().to_owned());
+            }
             _ => untaken.push(found.id().to_owned()),
         }
     }
     untaken.sort();
-    (on, untaken)
+    (on, legacy, untaken)
 }
 
 /// What the service answered at `path`, or why not, in the player's words. `body`: a request
@@ -388,7 +421,7 @@ fn follow(shared: Arc<Mutex<Shared>>, service: &'static str, device: String) {
         // Asked for until the service knows the build; then only read.
         let answer = match &p.key {
             None => {
-                let body = mod_builds::request(&p.tag, &p.mods, &device);
+                let body = mod_builds::request(&p.tag, &p.mods, &p.native_mods, &device);
                 ask(service, "/v1/build", Some(&body))
             }
             Some(key) => ask(service, &format!("/v1/build/{key}"), None),
@@ -533,11 +566,10 @@ impl Game<'_> {
     /// What a build would be made with: the catalog mods turned on in the folder (`wanted`), and
     /// with them the ones this app has that are still on (`build`, each `id@version`); and the
     /// mods in the folder no build takes.
-    fn wanted_mods(&self) -> (BTreeSet<String>, Vec<String>, Vec<String>) {
+    fn wanted_mods(&self) -> (BTreeSet<String>, Vec<String>, Vec<String>, Vec<String>) {
         let off = &self.settings.mods.disabled;
-        let (folder, untaken) = folder_mods_on(off);
-        let wanted: BTreeSet<String> = folder.keys().cloned().collect();
-        // The folder's version of a mod is the one asked for: it is the newer.
+        let (folder, folder_legacy, untaken) = folder_mods_on(off);
+        let wanted: BTreeSet<String> = folder.keys().chain(folder_legacy.keys()).cloned().collect();
         let mut build = built_catalog_mods();
         build.retain(|id, _| !off.contains(id));
         build.extend(folder);
@@ -545,7 +577,16 @@ impl Game<'_> {
             .iter()
             .map(|(id, version)| mod_builds::named(id, version))
             .collect();
-        (wanted, build, untaken)
+        // Legacy bundles keep their exact version: the workflow fetches that .hnmod from the
+        // archived registry and verifies its recorded size and SHA-256 before staging it.
+        let mut legacy = built_legacy_mods();
+        legacy.retain(|id, _| !off.contains(id));
+        legacy.extend(folder_legacy);
+        let legacy = legacy
+            .iter()
+            .map(|(id, version)| mod_builds::named(id, version))
+            .collect();
+        (wanted, build, legacy, untaken)
     }
 
     /// The release a build is made of: the newest of this edition the update check found, else
@@ -565,7 +606,8 @@ impl Game<'_> {
     fn native_game(&self) -> Option<NativeGame> {
         let built = built_mods();
         let catalog = built_catalog_mods();
-        let (wanted, build, untaken) = self.wanted_mods();
+        let built_legacy = built_legacy_mods();
+        let (wanted, build, legacy, untaken) = self.wanted_mods();
         let update = self.newer_release_version();
         let state = shared(&self.native_builds);
         let pending = state.pending.clone();
@@ -575,7 +617,6 @@ impl Game<'_> {
         let mut game = NativeGame::default();
         let name = horizon_client::ios_releases::EDITION.name();
         let version = crate::android::app_version().map_or_else(String::new, |(v, _)| v);
-        // Mods by the names the list below gives them.
         let listed = |ids: &[String]| {
             let titles: Vec<String> = ids
                 .iter()
@@ -596,19 +637,21 @@ impl Game<'_> {
             },
         );
         if let Some(p) = &pending {
-            let ids: Vec<String> = p
+            let mut ids: Vec<String> = p
                 .mods
                 .iter()
+                .chain(p.native_mods.iter())
                 .map(|m| mod_builds::id_of(m).to_owned())
                 .collect();
+            ids.sort();
+            ids.dedup();
             let mods = listed(&ids);
             let of = p.tag.trim_start_matches('v');
             if let Some(why) = &p.failed {
                 title(&mut game, "The build failed");
                 warning(&mut game, why.clone());
                 text(&mut game, format!("It was a build with {mods}."));
-                game.buttons
-                    .push(("Dismiss".to_owned(), NativeGameAct::PlayWithout));
+                game.buttons.push(("Dismiss".to_owned(), NativeGameAct::PlayWithout));
             } else if p.ipa.is_some() && p.dismissed {
                 title(&mut game, "Build put away");
                 text(
@@ -618,10 +661,8 @@ impl Game<'_> {
                          again, or when you delete it."
                     ),
                 );
-                game.buttons
-                    .push(("Bring it back".to_owned(), NativeGameAct::Restore));
-                game.buttons
-                    .push(("Delete it".to_owned(), NativeGameAct::PlayWithout));
+                game.buttons.push(("Bring it back".to_owned(), NativeGameAct::Restore));
+                game.buttons.push(("Delete it".to_owned(), NativeGameAct::PlayWithout));
             } else if p.ipa.is_some() {
                 title(&mut game, "Your build is ready");
                 text(&mut game, format!("{name} {of} with {mods}."));
@@ -632,12 +673,9 @@ impl Game<'_> {
                      accounts stay."
                         .to_owned(),
                 );
-                game.buttons
-                    .push(("Install...".to_owned(), NativeGameAct::Install));
-                game.buttons
-                    .push(("Save to Files".to_owned(), NativeGameAct::SaveIpa));
-                game.buttons
-                    .push(("Dismiss".to_owned(), NativeGameAct::PlayWithout));
+                game.buttons.push(("Install...".to_owned(), NativeGameAct::Install));
+                game.buttons.push(("Save to Files".to_owned(), NativeGameAct::SaveIpa));
+                game.buttons.push(("Dismiss".to_owned(), NativeGameAct::PlayWithout));
             } else {
                 title(&mut game, "Building");
                 text(&mut game, format!("{name} {of} with {mods}."));
@@ -651,51 +689,58 @@ impl Game<'_> {
                      you no longer want it."
                         .to_owned(),
                 );
-                game.buttons
-                    .push(("Stop the build".to_owned(), NativeGameAct::PlayWithout));
+                game.buttons.push(("Stop the build".to_owned(), NativeGameAct::PlayWithout));
             }
         }
         let building = pending.as_ref().is_some_and(Pending::under_way);
-        let have: BTreeSet<String> = catalog.keys().cloned().collect();
-        let asked: BTreeSet<&str> = build.iter().map(|m| mod_builds::id_of(m)).collect();
-        // A mod the app lacks, or has in another version than the folder's, is one to build.
+        let mut have: BTreeSet<String> = catalog.keys().cloned().collect();
+        have.extend(built_legacy.keys().cloned());
+        let mut asked: BTreeSet<String> = build.iter().map(|m| mod_builds::id_of(m).to_owned()).collect();
+        asked.extend(legacy.iter().map(|m| mod_builds::id_of(m).to_owned()));
         let to_build = |m: &&String| {
             let id = mod_builds::id_of(m);
             catalog
                 .get(id)
                 .is_none_or(|version| mod_builds::named(id, version) != **m)
         };
-        let fresh: Vec<String> = build
+        let mut fresh: Vec<String> = build
             .iter()
             .filter(to_build)
             .map(|m| mod_builds::id_of(m).to_owned())
             .collect();
+        fresh.extend(legacy.iter().filter_map(|m| {
+            let (id, version) = m.split_once('@')?;
+            built_legacy
+                .get(id)
+                .is_none_or(|built| built != version)
+                .then(|| id.to_owned())
+        }));
+        fresh.sort();
+        fresh.dedup();
         let missing = !wanted.is_subset(&have) || !fresh.is_empty();
         let leftover: Vec<String> = have
             .iter()
-            .filter(|id| !asked.contains(id.as_str()))
+            .filter(|id| !asked.contains(*id))
             .cloned()
             .collect();
-        let ids: Vec<String> = asked.iter().map(|id| (*id).to_owned()).collect();
+        let ids: Vec<String> = asked.iter().cloned().collect();
         if !untaken.is_empty() {
             let one = untaken.len() == 1;
             title(&mut game, "Can't be built");
             warning(
                 &mut game,
                 format!(
-                    "{} can't be built into the app: {} in an older format, or {} the \
-                     game's own code. Turn {} off, or use the catalog's version if it has one.",
+                    "{} can't be built into the app: it is not in the verified legacy registry, or its package is not supported by this build pipeline. Turn {} off.",
                     listed(&untaken),
-                    if one { "it is" } else { "they are" },
-                    if one { "changes" } else { "change" },
                     if one { "it" } else { "them" }
                 ),
             );
         }
         let to_do = missing || !leftover.is_empty();
+        let total = build.len() + legacy.len();
         if building {
             // Said above.
-        } else if to_do && build.is_empty() {
+        } else if to_do && total == 0 {
             title(&mut game, "Nothing to build");
             text(
                 &mut game,
@@ -704,17 +749,17 @@ impl Game<'_> {
                      install the normal {name} release."
                 ),
             );
-        } else if build.len() > mod_builds::MOST_MODS {
+        } else if total > mod_builds::MOST_MODS {
             title(&mut game, "Too many mods");
             warning(
                 &mut game,
                 format!(
                     "A build takes at most {} mods, and {} are turned on. Turn some off.",
                     mod_builds::MOST_MODS,
-                    build.len()
+                    total
                 ),
             );
-        } else if to_do || (update.is_some() && !build.is_empty()) {
+        } else if to_do || (update.is_some() && total > 0) {
             match (&update, missing) {
                 (Some(new), _) => {
                     title(&mut game, "Update available");
@@ -729,10 +774,7 @@ impl Game<'_> {
                 }
                 (None, true) => {
                     title(&mut game, "Build needed");
-                    text(
-                        &mut game,
-                        format!("Not in this app yet: {}.", listed(&fresh)),
-                    );
+                    text(&mut game, format!("Not in this app yet: {}.", listed(&fresh)));
                     text(&mut game, mod_builds::build_note());
                 }
                 (None, false) => {
@@ -752,8 +794,7 @@ impl Game<'_> {
                 }
             }
             if mod_builds::service().is_some() {
-                game.buttons
-                    .push(("Build".to_owned(), NativeGameAct::Compile));
+                game.buttons.push(("Build".to_owned(), NativeGameAct::Compile));
             } else {
                 warning(
                     &mut game,
@@ -870,8 +911,9 @@ impl Game<'_> {
     /// Asks the service to build the app with the mods turned on, and follows the build. What
     /// to tell the player when it can't be asked.
     fn start_build(&mut self) -> Option<(String, bool)> {
-        let (_, build, _) = self.wanted_mods();
-        if build.is_empty() || build.len() > mod_builds::MOST_MODS {
+        let (_, build, native_mods, _) = self.wanted_mods();
+        let total = build.len() + native_mods.len();
+        if total == 0 || total > mod_builds::MOST_MODS {
             return None;
         }
         let Some(service) = mod_builds::service() else {
@@ -896,6 +938,7 @@ impl Game<'_> {
             state.pending = Some(Pending {
                 tag,
                 mods: build,
+                native_mods,
                 asked: now(),
                 ..Pending::default()
             });
@@ -980,12 +1023,18 @@ impl Game<'_> {
                 .iter()
                 .map(|(id, version)| mod_builds::named(id, version))
                 .collect();
+            let have_legacy: Vec<String> = built_legacy_mods()
+                .iter()
+                .map(|(id, version)| mod_builds::named(id, version))
+                .collect();
             let this = crate::android::app_version().map(|(version, _)| {
                 mod_builds::tag(horizon_client::ios_releases::EDITION, &version)
             });
             if pending
                 .as_ref()
-                .is_some_and(|p| p.mods == have && Some(&p.tag) == this.as_ref())
+                .is_some_and(|p| {
+                    p.mods == have && p.native_mods == have_legacy && Some(&p.tag) == this.as_ref()
+                })
             {
                 pending = None;
                 save_pending(None);

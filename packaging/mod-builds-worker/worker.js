@@ -1,7 +1,7 @@
 // Mod-build service for RLMLauncher.
 //
 // The catalog remains in Horizon-RLM; the app and its workflow live in RLMLauncher.
-// POST /v1/build { tag, mods: ["id@version", ...], device } starts or finds a build.
+// POST /v1/build { tag, mods: ["id@version", ...], native_mods?: ["id@version", ...], device } starts or finds a build.
 // GET  /v1/build/<key> reports its state; GET .../<key>/ipa redirects to its artifact.
 // POST .../<key>/cancel cancels a build only while its requesting device is its sole user.
 //
@@ -12,6 +12,7 @@
 export const WORKFLOW = "mod-build.yml";
 const TAG = /^v\d{1,3}\.\d{1,3}\.\d{1,3}(-shared-worlds(-mods)?)?$/;
 const MOD = /^([a-z0-9][a-z0-9_]{0,63})@([0-9A-Za-z][0-9A-Za-z.+_-]{0,31})$/;
+const NATIVE_MOD = /^([a-z0-9][a-z0-9_-]{0,63})@([0-9A-Za-z][0-9A-Za-z.+_-]{0,31})$/;
 const DEVICE = /^[0-9a-f]{32}$/;
 const KEY = /^[0-9a-f]{24}$/;
 const REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -23,6 +24,7 @@ const BUILD_CLAIM_TTL = 90 * 24 * 60 * 60 * 1000;
 const API_PAGE_SIZE = 100;
 const API_MAX_PAGES = 100;
 export const buildableLists = new Map();
+export const legacyBuildableLists = new Map();
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -47,8 +49,25 @@ export function readMods(mods, most) {
   return { mods: [...seen.keys()].sort().map((id) => seen.get(id)) };
 }
 
-export async function buildKey(tag, mods) {
-  const bytes = new TextEncoder().encode(`${tag}\n${mods.join(",")}`);
+export function readNativeMods(mods, most) {
+  if (mods == null) mods = [];
+  if (!Array.isArray(mods)) return { error: "Legacy native mods must be a list of id@version names." };
+  if (mods.length > most) return { error: `A build takes at most ${most} mods.` };
+  const seen = new Map();
+  for (const mod of mods) {
+    const match = typeof mod === "string" ? NATIVE_MOD.exec(mod) : null;
+    if (!match) return { error: "A legacy native mod is not named as id@version." };
+    if (seen.has(match[1])) return { error: `${match[1]} was chosen twice.` };
+    seen.set(match[1], mod);
+  }
+  return { mods: [...seen.keys()].sort().map((id) => seen.get(id)) };
+}
+
+export async function buildKey(tag, mods, nativeMods = []) {
+  // Preserve every existing catalog-only build key. Legacy ids and exact versions become part
+  // of the key only when present, so old builds cannot be mistaken for a build with .hnmods.
+  const legacy = nativeMods.length ? `\nlegacy:${nativeMods.join(",")}` : "";
+  const bytes = new TextEncoder().encode(`${tag}\n${mods.join(",")}${legacy}`);
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return [...hash.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -80,6 +99,51 @@ export function unbuildable(mods, ids) {
   return not.length === 1
     ? `${not[0]} can't be built into the app. Turn it off and build again.`
     : `${not.join(", ")} can't be built into the app. Turn them off and build again.`;
+}
+
+async function legacyBuildable(repo, ref, fetcher, now) {
+  const cacheKey = `${repo}@${ref}:older`;
+  const known = legacyBuildableLists.get(cacheKey);
+  if (known && now - known.at < BUILDABLE_FRESH_MS) return known.mods;
+  try {
+    const response = await fetcher(`https://raw.githubusercontent.com/${repo}/${ref}/packaging/ios/registry/older.json`, {
+      headers: { "user-agent": "rlmlauncher-mod-builds" },
+    });
+    if (!response.ok) return known?.mods ?? null;
+    const projects = (await response.json())?.projects;
+    if (!Array.isArray(projects)) return known?.mods ?? null;
+    const mods = new Map();
+    for (const project of projects) {
+      if (project?.kind !== "native-mod" || typeof project.id !== "string" || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(project.id)) continue;
+      const versions = new Set((Array.isArray(project.versions) ? project.versions : [])
+        .filter((version) => version?.game === "26.3" &&
+          typeof version?.version === "string" && /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$/.test(version.version) &&
+          typeof version?.file?.name === "string" && version.file.name.endsWith(".hnmod") &&
+          typeof version?.file?.url === "string" && version.file.url.startsWith("https://github.com/") && version.file.url.includes("/releases/download/") &&
+          Number.isSafeInteger(version?.file?.size) && version.file.size > 0 &&
+          typeof version?.file?.sha256 === "string" && /^[a-fA-F0-9]{64}$/.test(version.file.sha256))
+        .map((version) => version.version));
+      if (versions.size) mods.set(project.id, versions);
+    }
+    // An empty but well-formed snapshot is authoritative: it means no legacy package is
+    // currently eligible. Do not confuse it with an unavailable or malformed snapshot.
+    legacyBuildableLists.set(cacheKey, { at: now, mods });
+    return mods;
+  } catch {
+    return known?.mods ?? null;
+  }
+}
+
+function unbuildableNative(mods, registry) {
+  if (!registry) return null;
+  const not = mods.filter((mod) => {
+    const [id, version] = mod.split("@");
+    return !registry.get(id)?.has(version);
+  });
+  if (!not.length) return null;
+  return not.length === 1
+    ? `${not[0]} isn't in the verified older-format registry for this game.`
+    : `${not.join(", ")} aren't in the verified older-format registry for this game.`;
 }
 
 function settings(env) {
@@ -418,11 +482,29 @@ async function start(request, s, api, fetcher, now, rateLimiter) {
   const { tag, device } = body ?? {};
   if (typeof tag !== "string" || !TAG.test(tag)) return refuse(400, "This app's version has no builds with mods.");
   if (typeof device !== "string" || !DEVICE.test(device)) return refuse(400, "The request names no device.");
-  const read = readMods(body.mods, s.maxMods);
-  if (read.error) return refuse(400, read.error);
-  const not = unbuildable(read.mods, await buildable(s.catalogRepo, s.catalogRef, fetcher, now));
+  const native = readNativeMods(body.native_mods, s.maxMods);
+  if (native.error) return refuse(400, native.error);
+  const catalog = Array.isArray(body.mods) && body.mods.length === 0 && native.mods.length
+    ? { mods: [] }
+    : readMods(body.mods, s.maxMods);
+  if (catalog.error) return refuse(400, catalog.error);
+  if (catalog.mods.length + native.mods.length === 0) return refuse(400, "No mods were chosen.");
+  if (catalog.mods.length + native.mods.length > s.maxMods) return refuse(400, `A build takes at most ${s.maxMods} mods.`);
+  const not = unbuildable(catalog.mods, catalog.mods.length
+    ? await buildable(s.catalogRepo, s.catalogRef, fetcher, now)
+    : new Set());
   if (not) return refuse(400, not);
-  const key = await buildKey(tag, read.mods);
+  const oldRegistry = native.mods.length
+    ? await legacyBuildable(s.catalogRepo, s.catalogRef, fetcher, now)
+    : new Map();
+  // Fail closed: without the checksummed registry snapshot the worker cannot prove which
+  // archived package/version the iOS staging workflow is allowed to fetch.
+  if (native.mods.length && !oldRegistry) {
+    return refuse(503, "The older-format native mod registry is unavailable; try again later.");
+  }
+  const oldNot = unbuildableNative(native.mods, oldRegistry);
+  if (oldNot) return refuse(400, oldNot);
+  const key = await buildKey(tag, catalog.mods, native.mods);
   const known = await state(api, rateLimiter, key, s.buildRef);
   if (["ready", "queued", "building"].includes(known.state)) {
     if (known.state !== "ready") await shareBuild(rateLimiter, key, device);
@@ -440,7 +522,14 @@ async function start(request, s, api, fetcher, now, rateLimiter) {
   const asked = await api(`/actions/workflows/${WORKFLOW}/dispatches`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ref: s.buildRef, inputs: { mods: read.mods.join(","), key } }),
+    body: JSON.stringify({
+      ref: s.buildRef,
+      inputs: {
+        mods: catalog.mods.join(","),
+        ...(native.mods.length ? { native_mods: native.mods.join(",") } : {}),
+        key,
+      },
+    }),
   });
   if (asked.status === 404 || asked.status === 422) {
     await releaseBuild(rateLimiter, device, key);

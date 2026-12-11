@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BuildRateLimiter, buildableLists, buildKey, handle, readMods, WORKFLOW } from "./worker.js";
+import { BuildRateLimiter, buildableLists, legacyBuildableLists, buildKey, handle, readMods, readNativeMods, WORKFLOW } from "./worker.js";
 
 const CATALOG_REPO = "someone/horizon";
-const CATALOG_REF = "integration/amethyst-hosted-ios";
+const CATALOG_REF = "debug/force-build-user-mods-20261207"
 const BUILD_REPO = "someone/rlmlauncher";
-const BUILD_REF = "integration/native-horizon-shell";
+const BUILD_REF = "debug/force-build-user-mods-20261207"
 const TAG = "v1.1.0-shared-worlds-mods";
 const DEVICE = "0123456789abcdef0123456789abcdef";
 const NOW = Date.parse("2026-11-24T12:00:00Z");
@@ -36,14 +36,19 @@ function durableLimiter() {
   };
 }
 
-function github({ buildable = { waymap: "1.2.0", appleskin: "3.0.1" }, artifacts = [], runs = [], runDetails = {}, jobs = {}, dispatch = 204, stop = 202, rerun = 201 } = {}) {
+function github({ buildable = { waymap: "1.2.0", appleskin: "3.0.1" }, legacy = [], artifacts = [], runs = [], runDetails = {}, jobs = {}, dispatch = 204, stop = 202, rerun = 201 } = {}) {
   const calls = [];
   const fetcher = async (url, init = {}) => {
     const parsed = new URL(url);
     if (parsed.hostname === "raw.githubusercontent.com") {
       calls.push({ kind: "catalog", url, init });
-      assert.equal(parsed.pathname, `/${CATALOG_REPO}/${CATALOG_REF}/packaging/ios/catalog-buildable.json`);
-      return buildable === null ? new Response("missing", { status: 404 }) : Response.json({ mods: buildable });
+      if (parsed.pathname === `/${CATALOG_REPO}/${CATALOG_REF}/packaging/ios/catalog-buildable.json`) {
+        return buildable === null ? new Response("missing", { status: 404 }) : Response.json({ mods: buildable });
+      }
+      if (parsed.pathname === `/${CATALOG_REPO}/${CATALOG_REF}/packaging/ios/registry/older.json`) {
+        return legacy === null ? new Response("missing", { status: 404 }) : Response.json({ projects: legacy });
+      }
+      return new Response("missing", { status: 404 });
     }
     calls.push({ kind: "github", url, init });
     assert.equal(parsed.hostname, "api.github.com");
@@ -76,12 +81,27 @@ function github({ buildable = { waymap: "1.2.0", appleskin: "3.0.1" }, artifacts
 
 const env = (more = {}) => {
   buildableLists.clear();
+  legacyBuildableLists.clear();
   return { REPO: CATALOG_REPO, CATALOG_REF, BUILD_REPO, BUILD_REF, GITHUB_TOKEN: "token", RATE_LIMITER: durableLimiter(), ...more };
 };
 const post = (body) => new Request("https://builds.example/v1/build", { method: "POST", body: JSON.stringify(body) });
 const get = (path) => new Request(`https://builds.example${path}`);
 const asking = (mods = ["waymap@1.2.0", "appleskin@3.0.1"], more = {}) => post({ tag: TAG, mods, device: DEVICE, ...more });
 const MODS = ["appleskin@3.0.1", "waymap@1.2.0"];
+const LEGACY = [{
+  id: "simple_voice_chat",
+  kind: "native-mod",
+  versions: [{
+    version: "1.0.1",
+    game: "26.3",
+    file: {
+      name: "simple_voice_chat-1.0.1.hnmod",
+      url: "https://github.com/example/voice/releases/download/v1.0.1/simple_voice_chat-1.0.1.hnmod",
+      size: 1234,
+      sha256: "a".repeat(64),
+    },
+  }],
+}];
 const posts = (calls) => calls.filter((c) => c.kind === "github" && c.init.method === "POST");
 
 test("canonicalizes mod order and hashes tag plus sorted versions", async () => {
@@ -92,6 +112,17 @@ test("canonicalizes mod order and hashes tag plus sorted versions", async () => 
   assert.equal(await buildKey(TAG, a), await buildKey(TAG, b));
   assert.match(await buildKey(TAG, a), /^[0-9a-f]{24}$/);
   assert.notEqual(await buildKey(TAG, a), await buildKey("v1.1.0", a));
+  const legacy = readNativeMods(["simple_voice_chat@1.0.1"], 24).mods;
+  assert.notEqual(await buildKey(TAG, a), await buildKey(TAG, a, legacy));
+  assert.equal(await buildKey(TAG, a, legacy), await buildKey(TAG, a, [...legacy]));
+});
+
+test("validates exact legacy native mod ids and versions", () => {
+  assert.deepEqual(readNativeMods(["simple_voice_chat@1.0.1"], 24).mods, ["simple_voice_chat@1.0.1"]);
+  assert.deepEqual(readNativeMods(["old-mod@0.2.0"], 24).mods, ["old-mod@0.2.0"]);
+  for (const mods of ["simple_voice_chat@1.0.1", ["Simple@1"], ["voice"], ["voice@1", "voice@2"]]) {
+    assert.ok(readNativeMods(mods, 24).error);
+  }
 });
 
 test("rejects invalid requests before dispatching a build", async () => {
@@ -120,6 +151,64 @@ test("catalog metadata comes from Horizon while dispatch targets RLMLauncher on 
   const duplicate = await handle(asking([...MODS].reverse()), e, fetcher, NOW + 5000);
   assert.deepEqual(await duplicate.json(), { key, state: "queued" });
   assert.equal(posts(calls).length, 1);
+});
+
+test("legacy-only builds validate the archived registry and dispatch exact native_mods", async () => {
+  const { fetcher, calls } = github({ legacy: LEGACY });
+  const e = env();
+  const response = await handle(asking([], { native_mods: ["simple_voice_chat@1.0.1"] }), e, fetcher, NOW);
+  assert.equal(response.status, 202);
+  const { key, state } = await response.json();
+  assert.equal(state, "queued");
+  const dispatch = posts(calls)[0];
+  assert.deepEqual(JSON.parse(dispatch.init.body), {
+    ref: BUILD_REF,
+    inputs: { mods: "", native_mods: "simple_voice_chat@1.0.1", key },
+  });
+  assert.ok(calls.some((c) => c.kind === "catalog" && c.url.endsWith("/packaging/ios/registry/older.json")));
+});
+
+test("legacy-only builds reject ids and versions absent from the verified registry", async () => {
+  const { fetcher, calls } = github({ legacy: LEGACY });
+  const e = env();
+  for (const native_mods of [["simple_voice_chat@9.9.9"], ["not_listed@1.0.0"]]) {
+    const response = await handle(asking([], { native_mods }), e, fetcher, NOW);
+    assert.equal(response.status, 400);
+  }
+  assert.equal(posts(calls).length, 0);
+});
+
+test("a valid but empty older-format registry refuses every legacy package", async () => {
+  const { fetcher, calls } = github({ legacy: [] });
+  const e = env();
+  const response = await handle(asking([], { native_mods: ["simple_voice_chat@1.0.1"] }), e, fetcher, NOW);
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /isn't in the verified older-format registry/i);
+  assert.equal(posts(calls).length, 0);
+});
+
+test("legacy-only builds fail closed when the verified registry cannot be fetched", async () => {
+  const { fetcher, calls } = github({ legacy: null });
+  const e = env();
+  const response = await handle(asking([], { native_mods: ["simple_voice_chat@1.0.1"] }), e, fetcher, NOW);
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /registry is unavailable/i);
+  assert.equal(posts(calls).length, 0);
+});
+
+test("mixed catalog and legacy builds dispatch both exact package lists", async () => {
+  const { fetcher, calls } = github({ legacy: LEGACY });
+  const e = env();
+  const response = await handle(asking(MODS, { native_mods: ["simple_voice_chat@1.0.1"] }), e, fetcher, NOW);
+  assert.equal(response.status, 202);
+  const dispatch = posts(calls)[0];
+  const sent = JSON.parse(dispatch.init.body);
+  assert.deepEqual(sent.inputs, {
+    mods: MODS.join(","),
+    native_mods: "simple_voice_chat@1.0.1",
+    key: sent.inputs.key,
+  });
+  assert.match(sent.inputs.key, /^[0-9a-f]{24}$/);
 });
 
 test("simultaneous identical app requests dispatch exactly one GitHub workflow", async () => {

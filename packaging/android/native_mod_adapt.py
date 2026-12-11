@@ -343,6 +343,34 @@ def code(text):
     return old_api(old_shapes(modded_fluids(old_panel(guest_loops(text)))))
 
 
+# ViaHorizon's legacy packet reader must match Java/Netty readBoolean: any non-zero byte is true.
+# Older 1.8.x servers can send values other than 0 and 1.
+STRICT_BOOLEAN = re.compile(
+    r"pub fn boolean\(r: &mut Reader<'_>\) -> Result<bool> \{\s*"
+    r"match r\.u8\(\)\? \{\s*0 => Ok\(false\),\s*1 => Ok\(true\),\s*"
+    r'_ => Err\(Error::new\("Invalid legacy boolean"\)\),\s*\}\s*\}'
+)
+
+
+def legacy_booleans(text, path):
+    """Make ViaHorizon's legacy boolean reader follow Java's non-zero-is-true semantics."""
+    if "Invalid legacy boolean" not in text:
+        return text
+    nl = "\r\n" if "\r\n" in text else "\n"
+    java = nl.join((
+        "pub fn boolean(r: &mut Reader<'_>) -> Result<bool> {",
+        "    // Java/Netty readBoolean treats every non-zero byte as true.",
+        "    Ok(r.u8()? != 0)",
+        "}",
+    ))
+    new, done = STRICT_BOOLEAN.subn(lambda _: java, text)
+    if done:
+        print(f"native_mod_adapt: {path.parent.name}/{path.name}: fixed legacy packet boolean semantics")
+    else:
+        print(f"native_mod_adapt: {path.parent.name}/{path.name}: strict legacy boolean pattern changed; left untouched")
+    return new
+
+
 def owners(source):
     """Each top-level module's crate, the first root that declares it."""
     found = {}
@@ -874,6 +902,7 @@ def main():
     for source_file in mods.glob("*/**/*.rs"):
         old = source_file.read_text(encoding="utf-8", errors="surrogateescape")
         new = code(old)
+        new = legacy_booleans(new, source_file)
         if new != old:
             source_file.write_text(new, encoding="utf-8", errors="surrogateescape")
             print(f"native_mod_adapt: {source_file.parent.name}/{source_file.name} brought up to date")

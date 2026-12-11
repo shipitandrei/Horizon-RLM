@@ -1,7 +1,8 @@
 # RLMLauncher mod-build service
 
-This Worker lets a player tap **Build** in RLMLauncher and receive an IPA with the selected
-catalog mods, without needing their own GitHub account. The Worker validates the request, starts
+This Worker lets a player tap **Build** in RLMLauncher and receive an IPA with selected modern
+catalog mods and archived `.hnmod` native mixins, without needing their own GitHub account. The
+Worker validates both package lists, starts
 the RLMLauncher GitHub Actions workflow, reports its progress, and hands the finished artifact
 back to the app.
 
@@ -9,7 +10,7 @@ The repositories have deliberately separate responsibilities:
 
 | Responsibility | Repository |
 |---|---|
-| Mod catalogue and `catalog-buildable.json` | `shipitandrei/Horizon-RLM` |
+| Mod catalogue, `catalog-buildable.json`, and the checksum-pinned `registry/older.json` | `shipitandrei/Horizon-RLM` |
 | RLMLauncher app, `mod-build.yml`, workflow runs and IPA artifacts | `shipitandrei/RLMLauncher` |
 
 The Worker reads the public catalogue from Horizon-RLM. Every GitHub Actions dispatch, run lookup,
@@ -33,7 +34,7 @@ workflow to check out the private Horizon engine source.
 Deploy this directory to Cloudflare Workers using the existing deployment flow. The deploy button
 for this Worker is:
 
-[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/shipitandrei/Horizon-RLM/tree/integration/amethyst-hosted-ios/packaging/mod-builds-worker)
+[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/shipitandrei/Horizon-RLM/tree/debug/force-build-user-mods-20261207/packaging/mod-builds-worker)
 
 Set `GITHUB_TOKEN` as a Worker secret; never put it in `wrangler.toml` or commit it. The
 non-secret repository settings are declared in `wrangler.toml`:
@@ -41,9 +42,9 @@ non-secret repository settings are declared in `wrangler.toml`:
 | Variable | Value |
 |---|---|
 | `REPO` | `shipitandrei/Horizon-RLM` |
-| `CATALOG_REF` | `integration/amethyst-hosted-ios` |
+| `CATALOG_REF` | `debug/force-build-user-mods-20261207` |
 | `BUILD_REPO` | `shipitandrei/RLMLauncher` |
-| `BUILD_REF` | `integration/native-horizon-shell` |
+| `BUILD_REF` | `debug/force-build-user-mods-20261207` |
 
 The `RATE_LIMITER` binding uses a SQLite-backed Durable Object. Wrangler provisions its namespace
 on the first deploy; no KV namespace or manually supplied namespace ID is required:
@@ -99,12 +100,14 @@ other.
 
 ## Build flow
 
-1. The app sends its release tag, selected `id@version` mods, and a per-installation device ID.
-2. The Worker checks the request and reads `catalog-buildable.json` from `REPO` at `CATALOG_REF`.
-3. The Worker hashes the tag and sorted mod list to form a stable build key.
-4. It dispatches `mod-build.yml` in `BUILD_REPO` at `BUILD_REF`, passing `mods` and `key`.
-5. It polls workflow runs and retrieves `mod-build-<key>` from that same RLMLauncher repository.
-6. The IPA is returned through a short-lived GitHub artifact URL.
+1. The app sends its release tag, selected catalog `id@version` mods, selected legacy `.hnmod` `id@version` mods, and a per-installation device ID.
+2. The Worker checks catalog mods against `catalog-buildable.json` and legacy mods against the checksum-pinned `registry/older.json` at `CATALOG_REF`.
+3. The Worker hashes the tag and both sorted mod lists to form a stable build key; catalog-only keys keep their existing identity.
+4. It dispatches `mod-build.yml` in `BUILD_REPO` at `BUILD_REF`, passing `mods`, optional `native_mods`, and `key`.
+5. For older-format-only selections, the staging job prepares a base game with replacement slots only for the selected functions, generates the patch crates, applies the mixins, and wires their installers into the iOS host. The prepared base is cached against the exact Horizon commit, tool/source inputs, and checksummed mod bundles; each build gets a fresh copy before patch wiring.
+6. If a selected older-format mod cannot use function replacement, the workflow falls back to the established full-source staging and full game rebuild. Catalog mixins such as BlazeMatica also retain that full-source path.
+7. It polls workflow runs and retrieves `mod-build-<key>` from that same RLMLauncher repository.
+8. The IPA is returned through a short-lived GitHub artifact URL.
 
 The Worker retains the existing API routes:
 
@@ -121,7 +124,7 @@ Durable Object; it does not keep a user account or a history of requested mods.
 
 - 6 newly started builds per device per day.
 - 300 newly started builds globally per day.
-- 24 mods per build.
+- 24 mods per build across both formats.
 - Successful IPA artifacts are retained for 90 days by the workflow.
 - A failed build is held for one hour before another request can retry it.
 - A run GitHub never assigned a machine to is automatically retried, up to three attempts.
@@ -142,7 +145,8 @@ RLMLauncher branch and the exact build key.
 | Workflow dispatch returns 404 or 422 | Confirm `BUILD_REF` exists in `BUILD_REPO` and `.github/workflows/mod-build.yml` is present on that branch. |
 | Checkout of Horizon fails in Actions | Check the RLMLauncher repository's `HORIZON_REPO_TOKEN` secret and its read access to Horizon-RLM. |
 | The app says mod builds are unavailable | Set the RLMLauncher Actions variable `HORIZON_MOD_BUILDS_URL`; the workflow fails early if it is missing. |
-| A mod is rejected as unbuildable | The mod ID is not listed in Horizon-RLM's `packaging/ios/catalog-buildable.json`. |
+| A catalog mod is rejected as unbuildable | The mod ID is not listed in Horizon-RLM's `packaging/ios/catalog-buildable.json`. |
+| An older native mod is rejected | Its exact `id@version` is not in `packaging/ios/registry/older.json`, or its `.hnmod` fails the recorded size/SHA-256 check during staging. |
 | The build fails | Open Actions in the RLMLauncher repository and inspect the `RLMLauncher mod build` run. |
 | The IPA artifact is gone | Artifacts expire after 90 days; request the build again. |
 
@@ -156,12 +160,14 @@ node --test worker.test.mjs
 
 The tests use a fake GitHub API and an in-memory Durable Object. They verify the repository split,
 atomic reservations, duplicate-request handling, paginated lookups, artifact provenance, retries,
-cancellation, and rate limits.
+cancellation, and rate limits. The Horizon-RLM repository also has Python tests for archived `.hnmod`
+validation and source adaptation (`python3 -m unittest tests.test_ios_native_mods tests.test_native_mod_adapt`).
+The fast-path Rust tools and the final iOS static library are compiled by the RLMLauncher Actions workflow.
 
 A sample request is:
 
 ```sh
 curl -s -X POST https://<worker-address>/v1/build \
   -H 'content-type: application/json' \
-  -d '{"tag":"v1.1.0","mods":["zoom@1.0.0"],"device":"0123456789abcdef0123456789abcdef"}'
+  -d '{"tag":"v1.1.0","mods":["zoom@1.0.0"],"native_mods":["viahorizon@0.8.8-dev"],"device":"0123456789abcdef0123456789abcdef"}'
 ```

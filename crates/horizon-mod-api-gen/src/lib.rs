@@ -678,6 +678,8 @@ pub mod internals_view;
 pub mod loops;
 pub mod notes;
 pub mod patch;
+// Only the functions a selected older-format mod set patches get replacement slots.
+pub mod pe_slots;
 pub mod points;
 pub mod replace;
 pub(crate) mod source;

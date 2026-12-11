@@ -437,3 +437,24 @@ class Includes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LegacyBooleans(unittest.TestCase):
+    STRICT = """pub fn boolean(r: &mut Reader<'_>) -> Result<bool> {
+    match r.u8()? {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(Error::new("Invalid legacy boolean")),
+    }
+}"""
+
+    def test_viahorizon_uses_java_nonzero_boolean_semantics(self):
+        said = adapt.legacy_booleans(self.STRICT, Path("viahorizon/release_codec.rs"))
+        self.assertIn("Ok(r.u8()? != 0)", said)
+        self.assertNotIn("Invalid legacy boolean", said)
+
+    def test_unrelated_or_already_adapted_code_stays_unchanged(self):
+        other = "fn boolean() -> bool { true }\n"
+        self.assertEqual(adapt.legacy_booleans(other, Path("x/y.rs")), other)
+        new = "pub fn boolean(r: &mut Reader<'_>) -> Result<bool> {\n    Ok(r.u8()? != 0)\n}"
+        self.assertEqual(adapt.legacy_booleans(new, Path("viahorizon/release_codec.rs")), new)
